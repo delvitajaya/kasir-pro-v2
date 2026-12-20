@@ -16,11 +16,12 @@ export default function App() {
     const runAutoCheck = async () => {
       const res = await checkForAppUpdate();
       if (res.status === "available") {
-        toast.info(`Pembaruan KasirKu Pro v${res.latestVersion} tersedia! Memperbarui otomatis...`, {
-          duration: 3000,
-        });
+        toast.info(
+          `Pembaruan KasirKu Pro v${res.latestVersion} tersedia! Memperbarui otomatis...`,
+          { duration: 3000 }
+        );
         timer = setTimeout(() => {
-          applyAppUpdate();
+          applyAppUpdate(res.latestVersion);
         }, 2000);
       }
     };
