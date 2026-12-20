@@ -36,14 +36,14 @@ const LINK_DOWNLOAD_ANDROID = [
   "https://",
   "drive.",
   "google.com",
-  "/uc?export=download&id=15XkQOL46iNIVTyj9FNnzZoeAZX74cPch",
+  "/uc?export=download&id=1Isquyxol7iSOKRwFyUN2iwjryhenAQvt",
 ].join("");
 
 const LINK_DOWNLOAD_WINDOWS = [
   "https://",
   "drive.",
   "google.com",
-  "/file/d/1dhGabr65gRgMbJXaLcgpRMm6uP2eiuz0/view?usp=sharing",
+  "/uc?export=download&id=1EhotomaaYaThIRgvEaDn8p_G6A6qUrY2",
 ].join("");
 
 const WHATSAPP_ADMIN = "6282283416753";
