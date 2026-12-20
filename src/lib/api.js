@@ -1,0 +1,143 @@
+import { loadDemo, demoAction } from "./demo";
+import { loadSettings, saveSettings } from "./settings";
+import { CENTRAL_SERVER_URL, getSavedLicense } from "./license";
+
+const num = (v) => Number(v) || 0;
+const pick = (o, keys, def) => {
+  for (const k of keys) if (o[k] !== undefined && o[k] !== null && o[k] !== "") return o[k];
+  return def;
+};
+const parseItems = (v) => {
+  if (Array.isArray(v)) return v;
+  try { return JSON.parse(v || "[]"); } catch { return []; }
+};
+
+export const normProduct = (p) => ({
+  barcode: String(pick(p, ["barcode", "Barcode", "kode"], "")),
+  namaProduk: String(pick(p, ["namaProduk", "nama", "name", "Nama"], "(tanpa nama)")),
+  kategori: pick(p, ["kategori", "Kategori"], "Lainnya"),
+  tipeMobil: String(pick(p, ["tipeMobil", "tipe", "merkMobil", "kendaraan"], "")),
+  nomorPart: String(pick(p, ["nomorPart", "noPart", "partNumber", "oem", "kodeOEM"], "")),
+  hargaBengkel: num(pick(p, ["hargaBengkel", "hargaGrosir"], 0)),
+  hargaModal: num(pick(p, ["hargaModal", "modal"], 0)),
+  hargaJual: num(pick(p, ["hargaJual", "harga", "price"], 0)),
+  stok: num(pick(p, ["stok", "Stok", "stock"], 0)),
+});
+
+export const normSale = (s) => {
+  const items = parseItems(pick(s, ["items", "detail", "itemsJson"], [])).map((i) => ({
+    ...i,
+    namaProduk: pick(i, ["namaProduk", "nama"], "-"),
+    qty: num(i.qty),
+    hargaJual: num(pick(i, ["hargaJual", "harga"], 0)),
+    hargaModal: num(i.hargaModal),
+  }));
+  const laba = items.reduce((a, i) => a + (i.hargaJual - i.hargaModal) * i.qty, 0);
+  return {
+    ...s,
+    idTransaksi: String(pick(s, ["idTransaksi", "id"], "-")),
+    tanggal: pick(s, ["tanggal", "waktu", "date", "timestamp"], ""),
+    items,
+    total: num(pick(s, ["total", "totalBelanja"], 0)),
+    labaKotor: num(pick(s, ["labaKotor", "laba"], laba)),
+    metodeBayar: pick(s, ["metodeBayar", "metode"], "-"),
+    namaPelanggan: pick(s, ["namaPelanggan", "pelanggan"], ""),
+    jenisHarga: pick(s, ["jenisHarga"], "Umum"),
+  };
+};
+
+export const normKasbon = (k, i) => {
+  const total = num(pick(k, ["totalHutang", "total", "totalBelanja"], 0));
+  const dibayar = num(pick(k, ["dibayar", "totalBayar", "terbayar", "dp"], 0));
+  const sisa = num(pick(k, ["sisaHutang", "sisa", "sisaKasbon"], total - dibayar));
+  return {
+    ...k,
+    idKasbon: String(pick(k, ["idKasbon", "id", "idTransaksi"], `ROW-${i + 2}`)),
+    namaPelanggan: pick(k, ["namaPelanggan", "nama", "pelanggan"], "-"),
+    noHp: String(pick(k, ["noHp", "noWa", "hp", "noHP"], "")),
+    tanggal: pick(k, ["tanggal", "waktu"], ""),
+    totalHutang: total,
+    dibayar,
+    sisaHutang: sisa,
+    riwayatBayar: parseItems(k.riwayatBayar),
+    status: pick(k, ["status"], sisa <= 0 ? "Lunas" : "Belum Lunas"),
+    jatuhTempo: String(pick(k, ["jatuhTempo", "tempo", "dueDate"], "")).slice(0, 10),
+  };
+};
+
+export const normPurchase = (b) => {
+  const items = parseItems(b.items).map((i) => ({ ...i, qty: num(i.qty), hargaBeli: num(i.hargaBeli) }));
+  return {
+    ...b,
+    idPembelian: String(pick(b, ["idPembelian", "id"], "-")),
+    tanggal: pick(b, ["tanggal"], ""),
+    namaSupplier: pick(b, ["namaSupplier", "supplier"], "-"),
+    noFaktur: String(pick(b, ["noFaktur", "faktur"], "")),
+    items,
+    total: num(pick(b, ["total"], items.reduce((a, i) => a + i.qty * i.hargaBeli, 0))),
+  };
+};
+
+export const normFinance = (f) => ({
+  id: String(pick(f, ["id"], "")),
+  tanggal: String(pick(f, ["tanggal"], "")).slice(0, 10),
+  jenis: String(pick(f, ["jenis"], "Expenses")),
+  kategori: String(pick(f, ["kategori"], "Lainnya")),
+  dompet: String(pick(f, ["dompet"], "Laci Tunai")),
+  dompetTujuan: String(pick(f, ["dompetTujuan"], "")),
+  nominal: num(pick(f, ["nominal"], 0)),
+  catatan: String(pick(f, ["catatan"], "")),
+  dibuatPada: String(pick(f, ["dibuatPada"], "")),
+});
+
+export const normalize = (d) => ({
+  produk: (d.produk || []).map(normProduct),
+  penjualan: (d.penjualan || []).map(normSale),
+  kasbon: (d.kasbon || []).map(normKasbon),
+  pembelian: (d.pembelian || []).map(normPurchase),
+  keuangan: (d.keuangan || []).map(normFinance),
+  pengaturan: d.pengaturan || {},
+});
+
+const getActiveUsername = (settings) => {
+  const acc = getSavedLicense();
+  return String(settings?.username || acc?.username || "").trim().toLowerCase();
+};
+
+export const fetchAll = async (settings) => {
+  if (settings?.demo) {
+    return normalize(loadDemo());
+  }
+  const username = getActiveUsername(settings);
+  if (!username) {
+    return normalize({ produk: [], penjualan: [], kasbon: [], pembelian: [], keuangan: [], pengaturan: {} });
+  }
+  const url = `${CENTRAL_SERVER_URL}?action=fetch&username=${encodeURIComponent(username)}&t=${Date.now()}`;
+  const response = await fetch(url, { method: "GET", redirect: "follow" });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const data = await response.json();
+  if (data.status && data.status !== "success") throw new Error(data.message || "Gagal memuat data");
+  if (data.pengaturan && Object.keys(data.pengaturan).length > 0) {
+    saveSettings({ ...loadSettings(), ...data.pengaturan });
+  }
+  return normalize(data);
+};
+
+export const postAction = async (settings, action, data, extra = {}) => {
+  if (settings?.demo) {
+    return demoAction(action, data);
+  }
+  const username = getActiveUsername(settings);
+  if (!username) throw new Error("Sesi akun toko tidak ditemukan. Silakan login ulang.");
+  const payload = JSON.stringify({ username, action, data, ...extra });
+  const response = await fetch(CENTRAL_SERVER_URL, {
+    method: "POST",
+    redirect: "follow",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: payload,
+  });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.json();
+};
+
+export const errMsg = (e) => e?.response?.data?.detail || e?.message || "Terjadi kesalahan";

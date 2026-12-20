@@ -1,0 +1,174 @@
+@import url("https://googleapis.com");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+    margin: 0;
+    font-family: "Plus Jakarta Sans", sans-serif;
+    background-color: #fdf6fa;
+    background-image:
+        radial-gradient(at 0% 0%, rgba(255, 111, 145, 0.16) 0px, transparent 52%),
+        radial-gradient(at 100% 0%, rgba(168, 85, 247, 0.16) 0px, transparent 50%),
+        radial-gradient(at 100% 100%, rgba(251, 146, 60, 0.14) 0px, transparent 52%),
+        radial-gradient(at 0% 100%, rgba(236, 72, 153, 0.13) 0px, transparent 50%);
+    background-attachment: fixed;
+    color: #1f1224;
+    -webkit-font-smoothing: antialiased;
+}
+
+.font-mono, code, pre { font-family: "JetBrains Mono", monospace; }
+
+@layer base {
+    :root {
+        --background: 335 45% 98%;
+        --foreground: 285 33% 11%;
+        --card: 0 0% 100%;
+        --card-foreground: 285 33% 11%;
+        --popover: 0 0% 100%;
+        --popover-foreground: 285 33% 11%;
+        --primary: 335 78% 42%;
+        --primary-foreground: 0 0% 100%;
+        --secondary: 330 81% 96%;
+        --secondary-foreground: 335 78% 30%;
+        --muted: 325 25% 95%;
+        --muted-foreground: 290 15% 38%;
+        --accent: 330 81% 96%;
+        --accent-foreground: 335 78% 35%;
+        --destructive: 0 72% 51%;
+        --destructive-foreground: 0 0% 100%;
+        --border: 330 28% 90%;
+        --input: 330 25% 87%;
+        --ring: 335 78% 42%;
+        --radius: 0.85rem;
+    }
+}
+
+@layer base {
+    * { @apply border-border; }
+    body { @apply bg-background text-foreground; }
+}
+
+/* Penyesuaian tema Rose-Plum agar selaras dengan ikon Kasirnya Cila */
+.bg-emerald-600 { background-color: #be185d !important; }
+.hover\:bg-emerald-700:hover { background-color: #9d174d !important; }
+.bg-emerald-700 { background-color: #9d174d !important; }
+.hover\:bg-emerald-800:hover { background-color: #831843 !important; }
+.bg-emerald-50, .bg-emerald-50\/70, .bg-emerald-100 { background-color: #fdf2f8 !important; }
+.bg-emerald-500 { background-color: #ec4899 !important; }
+.text-emerald-600, .text-emerald-700, .text-emerald-800, .text-emerald-900 { color: #be185d !important; }
+.border-emerald-200, .border-emerald-300, .border-emerald-500 { border-color: #f9a8d4 !important; }
+.shadow-emerald-900\/20 { --tw-shadow-color: rgba(131, 24, 67, 0.22) !important; }
+
+/* Aksen gelap Deep Plum */
+.bg-slate-900 { background-color: #2d142c !important; }
+.hover\:bg-slate-800:hover { background-color: #3f1d3e !important; }
+.border-slate-900 { border-color: #2d142c !important; }
+
+.receipt-paper {
+    background: #fff;
+    background-image: radial-gradient(circle at 6px -2px, transparent 6px, #fff 6.5px);
+    box-shadow: 0 10px 30px -12px rgba(45, 20, 44, .35);
+}
+.receipt-edge {
+    height: 10px;
+    background: radial-gradient(circle at 6px 10px, #fdf2f8 6px, transparent 6.5px) repeat-x;
+    background-size: 12px 10px;
+}
+
+.scan-laser {
+    position: absolute; left: 10%; right: 10%; height: 2px; background: #ef4444;
+    box-shadow: 0 0 12px #ef4444; animation: laser 1.8s ease-in-out infinite; top: 20%;
+}
+@keyframes laser { 0%,100% { top: 25%; } 50% { top: 75%; } }
+
+.fade-up { animation: fadeUp .35s ease-out both; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+@media print {
+    @page { size: 58mm auto; margin: 0; }
+    body * { visibility: hidden !important; }
+    .print-receipt, .print-receipt * { visibility: visible !important; }
+    .print-receipt { position: fixed; left: 0; top: 0; width: 58mm; padding: 2mm; font-size: 9pt; box-shadow: none; }
+}
+
+/* Efek Glassmorphism Vice City pada kartu & sidebar */
+.bg-white {
+    background-color: rgba(255, 255, 255, 0.84) !important;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+/* Panel Kiri & Keranjang Kanan Gelap Bertema GTA 6 / Vice City */
+.vice-dark-panel {
+    background: linear-gradient(165deg, #240b2c 0%, #3b0d3e 52%, #160922 100%) !important;
+    color: #fdf2f8 !important;
+    border-color: rgba(244, 114, 182, 0.25) !important;
+}
+
+.vice-dark-panel h1,
+.vice-dark-panel h2,
+.vice-dark-panel h3,
+.vice-dark-panel p,
+.vice-dark-panel label,
+.vice-dark-panel span {
+    color: #fdf2f8;
+}
+
+.vice-dark-panel .text-slate-400,
+.vice-dark-panel .text-slate-500,
+.vice-dark-panel .text-slate-600 {
+    color: #f5d0fe !important;
+}
+
+.vice-dark-panel .text-slate-700,
+.vice-dark-panel .text-slate-800,
+.vice-dark-panel .text-slate-900 {
+    color: #ffffff !important;
+}
+
+/* Kartu & tombol pecahan uang di dalam panel gelap */
+.vice-dark-panel .bg-white,
+.vice-dark-panel .bg-slate-50,
+.vice-dark-panel .bg-slate-100 {
+    background-color: rgba(255, 255, 255, 0.1) !important;
+    color: #ffffff !important;
+    border-color: rgba(244, 114, 182, 0.28) !important;
+}
+
+.vice-dark-panel .hover\:bg-slate-100:hover,
+.vice-dark-panel .hover\:bg-emerald-50:hover {
+    background-color: rgba(236, 72, 153, 0.22) !important;
+}
+
+.vice-dark-panel input,
+.vice-dark-panel select,
+.vice-dark-panel textarea {
+    background-color: rgba(15, 7, 25, 0.65) !important;
+    color: #ffffff !important;
+    border-color: rgba(244, 114, 182, 0.4) !important;
+}
+
+.vice-dark-panel input::placeholder {
+    color: rgba(245, 208, 254, 0.55) !important;
+}
+/* Perbaikan warna tombol metode pembayaran aktif di Keranjang */
+[data-testid^="payment-method-"].bg-slate-900,
+[data-testid^="payment-method-"].bg-primary,
+[data-testid^="pay-method-"].bg-slate-900,
+[data-testid^="pay-method-"].bg-primary {
+    background-color: #831843 !important;
+    color: #ffffff !important;
+    border-color: #831843 !important;
+}
+[data-testid="cart-sheet"] [data-testid="cart-list"] p,
+[data-testid="cart-sheet"] [data-testid="cart-list"] span,
+[data-testid="cart-sheet"] [data-testid="cart-list"] input,
+[data-testid="cart-sheet"] [data-testid="cart-list"] button,
+[data-testid="cart-sheet"] [data-testid="price-mode-umum"] span,
+[data-testid="cart-sheet"] [data-testid="price-mode-bengkel"] span {
+  color: #0f172a !important;
+}

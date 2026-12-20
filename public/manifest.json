@@ -1,0 +1,23 @@
+{
+  "name": "Kasirnya Cila",
+  "short_name": "Kasir Cila",
+  "description": "Aplikasi Kasir, Stok & Keuangan Toko",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0F172A",
+  "theme_color": "#0F172A",
+  "icons": [
+    {
+      "src": "/icon-kasir.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-kasir.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
