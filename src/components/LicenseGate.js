@@ -240,20 +240,20 @@ export default function LicenseGate({ children }) {
           </div>
 
           <div className="mt-6 rounded-2xl border border-white/20 bg-black/25 p-4 backdrop-blur-sm">
-            <p className="text-xs font-bold text-amber-200">Belum punya lisensi toko?</p>
+            <p className="text-xs font-bold text-amber-200">Ingin Coba Trial atau Beli Lisensi?</p>
             <p className="mt-0.5 text-[11px] text-pink-100/80">
-              Coba simulasi transaksi, cetak struk &amp; laporan secara gratis tanpa daftar.
+              Hubungi admin untuk mendapatkan Kode Aktivasi Trial atau Lisensi Toko Resmi.
             </p>
-            <button
-              type="button"
-              onClick={handleEnterDemo}
-              data-testid="enter-demo-button"
+            <a
+              href={waHref}
+              target="_blank"
+              rel="noopener noreferrer"
               className="btn-press mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 text-xs font-extrabold text-slate-950 shadow-md hover:bg-amber-300"
             >
-              <FlaskConical className="h-4 w-4" /> Coba Mode Demo Gratis
-            </button>
+              <MessageCircle className="h-4 w-4" /> Minta Kode Trial / Lisensi
+            </a>
           </div>
-        </div>
+
         <div className="bg-white p-6 sm:p-8 lg:col-span-7 lg:p-10">
           <div>
             <h1 className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
