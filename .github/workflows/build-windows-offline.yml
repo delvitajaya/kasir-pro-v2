@@ -1,0 +1,80 @@
+name: Build Windows EXE (Offline Bundle)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Ambil Kode KasirKu Pro
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install & Build Aplikasi Web React
+        run: |
+          yarn install
+          yarn build
+
+      - name: Siapkan Pembungkus Electron Offline
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          mkdir desktop-app
+          Copy-Item -Path "build\*" -Destination "desktop-app\www\" -Recurse -Force
+
+          $img = [System.Drawing.Image]::FromFile("$PWD\public\icon-kasir.png")
+          $bmp = New-Object System.Drawing.Bitmap(256, 256)
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.DrawImage($img, 0, 0, 256, 256)
+          $bmp.Save("$PWD\desktop-app\icon.png", [System.Drawing.Imaging.ImageFormat]::Png)
+          $g.Dispose(); $bmp.Dispose(); $img.Dispose()
+
+          @"
+          const { app, BrowserWindow } = require("electron");
+          const path = require("path");
+          function createWindow() {
+            const win = new BrowserWindow({
+              width: 1280,
+              height: 820,
+              title: "KasirKu Pro — Sistem Kasir & Stok Modern",
+              icon: path.join(__dirname, "icon.png"),
+              autoHideMenuBar: true,
+              webPreferences: { nodeIntegration: false, contextIsolation: true }
+            });
+            win.loadFile(path.join(__dirname, "www", "index.html"));
+          }
+          app.whenReady().then(createWindow);
+          app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
+          "@ | Out-File -FilePath "desktop-app\main.js" -Encoding utf8
+
+          @"
+          {
+            "name": "kasirku-pro",
+            "version": "2.2.1",
+            "description": "Aplikasi Kasir & Manajemen Stok Modern",
+            "main": "main.js",
+            "build": {
+              "appId": "com.kasirku.pro",
+              "productName": "KasirKu Pro",
+              "files": ["main.js", "icon.png", "www/**/*"],
+              "win": { "target": "nsis", "icon": "icon.png" }
+            }
+          }
+          "@ | Out-File -FilePath "desktop-app\package.json" -Encoding utf8
+
+      - name: Rakitan Installer Windows (.exe)
+        run: |
+          cd desktop-app
+          npm install electron electron-builder --save-dev
+          npx electron-builder --win nsis --publish never
+
+      - name: Upload Hasil Windows EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: KasirKu-Pro-Windows-Offline-EXE
+          path: desktop-app/dist/*.exe
