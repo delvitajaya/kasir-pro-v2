@@ -1,4 +1,5 @@
 import { loadSettings, saveSettings } from "./settings";
+import { setCashierMode } from "./ownerLock";
 
 export const CENTRAL_SERVER_URL = [
   "https://",
@@ -39,6 +40,35 @@ export function getSavedLicense() {
 
 export function clearSavedLicense() {
   localStorage.removeItem(LICENSE_STORAGE_KEY);
+}
+
+export function enterDemoMode() {
+  const deviceId = getDeviceId();
+  const demoAccount = {
+    valid: true,
+    username: "demo_kasirku",
+    password: "",
+    namaToko: "Toko Demo KasirKu Pro",
+    productKey: "DEMO-MODE",
+    spreadsheetId: "",
+    deviceId,
+    expiredAt: "SELAMANYA",
+    demo: true,
+    checkedAt: Date.now(),
+  };
+  localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(demoAccount));
+
+  const currentSettings = loadSettings();
+  saveSettings({
+    ...currentSettings,
+    username: "demo_kasirku",
+    namaToko: "Toko Demo KasirKu Pro",
+    alamatToko: "Jl. Raya Sudirman No. 88 - 08123456789",
+    pesanPenutup: "Terima kasih telah mencoba KasirKu Pro!",
+    demo: true,
+  });
+  setCashierMode(false);
+  return demoAccount;
 }
 
 async function callAuthApi(paramsObj) {
