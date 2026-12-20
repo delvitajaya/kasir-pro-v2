@@ -7,13 +7,15 @@ export default function PriceModeToggle({ mode, setMode }) {
   const secondLabel = getSecondPriceLabel(settings?.jenisUsaha);
 
   return (
-    <div className="mt-3 grid grid-cols-2 rounded-xl border bg-white p-1 text-xs font-bold">
+    <div className="mt-3 grid grid-cols-2 rounded-xl border border-slate-200 bg-slate-100/90 p-1 text-xs font-bold">
       <button
         type="button"
         data-testid="price-mode-umum"
         onClick={() => setMode("Umum")}
-        className={`flex items-center justify-center gap-1.5 rounded-lg py-2 transition-colors ${
-          mode === "Umum" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"
+        className={`flex items-center justify-center gap-1.5 rounded-lg py-2 transition-all ${
+          mode === "Umum"
+            ? "bg-white text-blue-700 shadow-xs"
+            : "text-slate-600 hover:text-slate-900"
         }`}
       >
         <Users className="h-3.5 w-3.5" /> Harga Umum
@@ -22,8 +24,10 @@ export default function PriceModeToggle({ mode, setMode }) {
         type="button"
         data-testid="price-mode-bengkel"
         onClick={() => setMode("Bengkel")}
-        className={`flex items-center justify-center gap-1.5 rounded-lg py-2 transition-colors ${
-          mode === "Bengkel" ? "bg-orange-600 text-white" : "text-slate-600 hover:bg-orange-50"
+        className={`flex items-center justify-center gap-1.5 rounded-lg py-2 transition-all ${
+          mode === "Bengkel"
+            ? "bg-amber-500 text-white shadow-xs"
+            : "text-slate-600 hover:text-slate-900"
         }`}
       >
         <Tag className="h-3.5 w-3.5" /> {secondLabel}
