@@ -232,8 +232,28 @@ export default function POSPage() {
     setTimeout(() => searchInputRef.current?.focus(), 60);
   };
 
-  const scanRef = useRef({ byBarcode, scan, sheet, sale, triggerDrawer, newTrx });
-  scanRef.current = { byBarcode, scan, sheet, sale, triggerDrawer, newTrx };
+  const scanRef = useRef({
+    byBarcode,
+    scan,
+    sheet,
+    sale,
+    triggerDrawer,
+    newTrx,
+    focusToPayment,
+    cartLen: cart.length,
+    q,
+  });
+  scanRef.current = {
+    byBarcode,
+    scan,
+    sheet,
+    sale,
+    triggerDrawer,
+    newTrx,
+    focusToPayment,
+    cartLen: cart.length,
+    q,
+  };
 
   useEffect(() => {
     let buffer = "";
@@ -246,6 +266,9 @@ export default function POSPage() {
         sale: modalSale,
         triggerDrawer: openDrawer,
         newTrx: resetTrx,
+        focusToPayment: goPay,
+        cartLen,
+        q: searchQuery,
       } = scanRef.current;
 
       if (e.key === "F2") {
@@ -302,8 +325,15 @@ export default function POSPage() {
           }
           beep();
           handleScan(code);
+          return;
         }
         buffer = "";
+
+        if (!isInput && cartLen > 0 && !searchQuery.trim()) {
+          e.preventDefault();
+          goPay();
+          toast.info("Lanjut pembayaran — masukkan nominal uang diterima");
+        }
         return;
       }
 
@@ -315,6 +345,7 @@ export default function POSPage() {
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, []);
+
   const checkout = async () => {
     if (!cart.length) return toast.error("Keranjang kosong");
     if (pay.metode === "Tunai" && (!pay.uang || pay.uang <= 0))
