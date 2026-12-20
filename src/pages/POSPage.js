@@ -178,11 +178,36 @@ export default function POSPage() {
     toast.success(`${p.namaProduk} ditambahkan`, { duration: 1200 });
   };
 
+  const focusToPayment = () => {
+    if (!cart.length) return;
+    if (!desktop) {
+      setSheet(true);
+    }
+    setTimeout(() => {
+      const cashEl = document.querySelector('[data-testid="cash-received-input"]');
+      if (cashEl) {
+        cashEl.focus();
+        cashEl.select();
+      } else {
+        const submitEl = document.querySelector('[data-testid="checkout-submit-button"]');
+        submitEl?.focus();
+      }
+    }, 60);
+  };
+
   const onSearchEnter = (e) => {
     e.preventDefault();
-    if (produk.some((x) => x.barcode === q.trim())) {
+    const trimmed = q.trim();
+    if (!trimmed) {
+      if (cart.length > 0) {
+        focusToPayment();
+        toast.info("Lanjut pembayaran — masukkan nominal uang diterima");
+      }
+      return;
+    }
+    if (produk.some((x) => x.barcode === trimmed)) {
       beep();
-      byBarcode(q);
+      byBarcode(trimmed);
       setQ("");
     } else if (list.length === 1) {
       add(list[0]);
@@ -204,6 +229,7 @@ export default function POSPage() {
     setCart([]);
     setPay(EMPTY_PAY);
     setModeState("Umum");
+    setTimeout(() => searchInputRef.current?.focus(), 60);
   };
 
   const scanRef = useRef({ byBarcode, scan, sheet, sale, triggerDrawer, newTrx });
@@ -250,7 +276,7 @@ export default function POSPage() {
         openDrawer();
         return;
       }
-      if (e.key === "Escape" && modalSale) {
+      if ((e.key === "Escape" || e.key === "Enter") && modalSale) {
         e.preventDefault();
         resetTrx();
         return;
@@ -289,9 +315,10 @@ export default function POSPage() {
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, []);
-
   const checkout = async () => {
     if (!cart.length) return toast.error("Keranjang kosong");
+    if (pay.metode === "Tunai" && (!pay.uang || pay.uang <= 0))
+      return toast.warning("Masukkan nominal uang yang diterima terlebih dahulu!");
     if (pay.metode === "Tunai" && pay.uang < total)
       return toast.error("Uang diterima kurang dari total belanja");
     if (pay.metode === "Kasbon" && !pay.nama.trim())
@@ -369,6 +396,7 @@ export default function POSPage() {
       />
     </div>
   );
+
   return (
     <div className="lg:grid lg:grid-cols-[1fr_410px]">
       <section className="px-4 pt-4 pb-28 lg:px-7 lg:pt-6 lg:pb-8">
@@ -386,20 +414,16 @@ export default function POSPage() {
               F2 Cari
             </span>
             <span className="rounded-md border border-slate-200 bg-white px-2 py-1 font-mono-code font-bold text-slate-700">
-              F4 Tunai
+              Enter Lanjut Bayar
             </span>
             <span className="rounded-md border border-slate-200 bg-white px-2 py-1 font-mono-code font-bold text-slate-700">
               F7 Pas
-            </span>
-            <span className="rounded-md border border-slate-200 bg-white px-2 py-1 font-mono-code font-bold text-slate-700">
-              F8 Bayar
             </span>
             <span className="rounded-md border border-slate-200 bg-white px-2 py-1 font-mono-code font-bold text-slate-700">
               F9 Laci
             </span>
           </div>
         </div>
-
         {!locked && (
           <div className="mb-4 grid grid-cols-3 gap-2.5">
             <div className="card-modern px-3.5 py-2.5">
@@ -440,7 +464,7 @@ export default function POSPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               className="h-12 rounded-xl border-slate-200 bg-white pl-10 text-sm shadow-2xs focus:border-blue-600"
-              placeholder="Cari nama produk / kode / barcode (F2)..."
+              placeholder="Cari / Scan produk · Enter kosong = Lanjut Bayar..."
             />
           </form>
           <button
@@ -507,6 +531,7 @@ export default function POSPage() {
             ))}
           </div>
         )}
+
         <div
           data-testid="pos-product-grid"
           className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4"
