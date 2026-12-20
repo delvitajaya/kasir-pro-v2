@@ -1,43 +1,84 @@
 import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
-import { ScanBarcode, Package, BookOpen, Wallet, Settings, FlaskConical, RefreshCw } from "lucide-react";
+import {
+  ScanBarcode,
+  Package,
+  BookOpen,
+  Wallet,
+  Settings,
+  FlaskConical,
+  RefreshCw,
+  ShieldCheck,
+  Lock,
+} from "lucide-react";
 import { useData } from "../context/DataContext";
 import { getSavedLicense } from "../lib/license";
 import { isCashierMode } from "../lib/ownerLock";
 import SettingsDialog from "./SettingsDialog";
 
 const NAV_BASE = [
-  { to: "/", label: "Kasir", icon: ScanBarcode, id: "kasir" },
-  { to: "/produk", label: "Produk", icon: Package, id: "produk" },
+  { to: "/", label: "Kasir POS", short: "Kasir", icon: ScanBarcode, id: "kasir" },
+  { to: "/produk", label: "Stok & Produk", short: "Produk", icon: Package, id: "produk" },
   { to: "/kasbon", label: "Kasbon & Laporan", short: "Kasbon", icon: BookOpen, id: "kasbon" },
 ];
 
-const NAV_OWNER = { to: "/keuangan", label: "Keuangan Owner", short: "Keuangan", icon: Wallet, id: "keuangan" };
+const NAV_OWNER = {
+  to: "/keuangan",
+  label: "Keuangan Owner",
+  short: "Keuangan",
+  icon: Wallet,
+  id: "keuangan",
+};
 
-const linkCls = ({ isActive }) =>
-  `flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition-colors ${isActive ? "bg-emerald-600 text-white shadow-sm" : "text-slate-600 hover:bg-emerald-50 hover:text-emerald-800"}`;
+const sidebarLinkCls = ({ isActive }) =>
+  `group flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-semibold transition-all duration-150 ${
+    isActive
+      ? "bg-blue-600 text-white shadow-md shadow-blue-600/25"
+      : "text-slate-300 hover:bg-slate-800/80 hover:text-white"
+  }`;
 
-const ModeBadge = ({ demo, username }) => {
+const ModeBadge = ({ demo, username, dark = false }) => {
   const { pending } = useData();
   return (
-    <span className="flex flex-wrap items-center gap-1">
+    <div className="mt-1 flex flex-wrap items-center gap-1.5">
       {username && (
-        <span className="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-700">
+        <span
+          className={`rounded-md px-1.5 py-0.5 font-mono-code text-[10px] font-semibold ${
+            dark ? "bg-slate-800 text-slate-300" : "bg-slate-100 text-slate-600"
+          }`}
+        >
           @{username}
         </span>
       )}
-      <span data-testid="mode-badge" className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${demo ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}`}>
-        {demo ? <FlaskConical className="h-3 w-3" /> : <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />}
-        {demo ? "Demo" : "Cloud"}
+      <span
+        data-testid="mode-badge"
+        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+          demo
+            ? "bg-amber-500/20 text-amber-500 ring-1 ring-inset ring-amber-500/30"
+            : dark
+            ? "bg-emerald-500/20 text-emerald-400 ring-1 ring-inset ring-emerald-500/30"
+            : "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200"
+        }`}
+      >
+        {demo ? (
+          <FlaskConical className="h-3 w-3" />
+        ) : (
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+        )}
+        {demo ? "Demo" : "Online"}
       </span>
       {pending > 0 && (
-        <span data-testid="sync-indicator" className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">
-          <RefreshCw className="h-3 w-3 animate-spin" /> {pending}
+        <span
+          data-testid="sync-indicator"
+          className="inline-flex items-center gap-1 rounded-full bg-blue-500/20 px-2 py-0.5 text-[10px] font-bold text-blue-400"
+        >
+          <RefreshCw className="h-2.5 w-2.5 animate-spin" /> {pending}
         </span>
       )}
-    </span>
+    </div>
   );
 };
+
 export default function Layout({ children }) {
   const { settings, refresh, loading } = useData();
   const [open, setOpen] = useState(false);
@@ -54,67 +95,157 @@ export default function Layout({ children }) {
   const navItems = locked ? NAV_BASE : [...NAV_BASE, NAV_OWNER];
 
   return (
-    <div className="min-h-screen lg:flex">
-      <aside className="vice-dark-panel hidden lg:flex lg:w-60 lg:flex-col lg:fixed lg:inset-y-0 border-r px-4 py-6">
-        <div className="flex items-center gap-2.5 px-2">
-          <img
-            src="/icon-kasir.png"
-            alt="Logo Kasirnya Cila"
-            className="h-10 w-10 shrink-0 rounded-xl object-cover shadow-sm ring-1 ring-pink-200"
-          />
-          <div className="min-w-0">
-            <p data-testid="sidebar-store-name" className="truncate font-extrabold leading-tight">{settings.namaToko}</p>
-            <ModeBadge demo={Boolean(settings.demo)} username={activeUsername} />
+    <div className="min-h-screen bg-slate-50 lg:flex">
+      {/* Sidebar Desktop (Laptop / PC) */}
+      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-slate-900 text-white border-r border-slate-800 px-4 py-5">
+        <div className="rounded-2xl bg-slate-800/60 p-3.5 border border-slate-700/60">
+          <div className="flex items-center gap-3">
+            <img
+              src="/icon-kasir.png"
+              alt={settings.namaToko || "Logo Toko"}
+              className="h-11 w-11 shrink-0 rounded-xl object-cover bg-white p-0.5 shadow-sm"
+            />
+            <div className="min-w-0 flex-1">
+              <p
+                data-testid="sidebar-store-name"
+                className="truncate text-sm font-extrabold text-white leading-snug"
+              >
+                {settings.namaToko}
+              </p>
+              <ModeBadge demo={Boolean(settings.demo)} username={activeUsername} dark />
+            </div>
           </div>
         </div>
-        <nav className="mt-8 space-y-1">
+
+        <div className="mt-6 px-2">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            Menu Utama
+          </p>
+        </div>
+
+        <nav className="mt-2 space-y-1.5">
           {navItems.map((n) => (
-            <NavLink key={n.to} to={n.to} end className={linkCls} data-testid={`sidebar-nav-${n.id}`}>
-              <n.icon className="h-5 w-5" /> {n.label}
+            <NavLink
+              key={n.to}
+              to={n.to}
+              end
+              className={sidebarLinkCls}
+              data-testid={`sidebar-nav-${n.id}`}
+            >
+              <n.icon className="h-5 w-5 shrink-0" />
+              <span>{n.label}</span>
             </NavLink>
           ))}
         </nav>
-        <div className="mt-auto space-y-1">
-          <button data-testid="sidebar-refresh-button" onClick={() => refresh()} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-100">
-            <RefreshCw className={`h-5 w-5 ${loading ? "animate-spin" : ""}`} /> Muat Ulang Data
+
+        <div className="mt-auto space-y-1.5 pt-4 border-t border-slate-800">
+          <div className="mb-2 flex items-center gap-2 rounded-xl bg-slate-800/40 px-3 py-2 text-xs text-slate-400">
+            {locked ? (
+              <>
+                <Lock className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                <span>Mode Kasir (Terbatas)</span>
+              </>
+            ) : (
+              <>
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                <span>Akses Penuh Owner</span>
+              </>
+            )}
+          </div>
+
+          <button
+            data-testid="sidebar-refresh-button"
+            onClick={() => refresh()}
+            className="btn-press flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-300 hover:bg-slate-800 hover:text-white"
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin text-blue-400" : ""}`} />
+            <span>Sinkronisasi Data</span>
           </button>
-          <button data-testid="sidebar-settings-button" onClick={() => setOpen(true)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-100">
-            <Settings className="h-5 w-5" /> Pengaturan
+
+          <button
+            data-testid="sidebar-settings-button"
+            onClick={() => setOpen(true)}
+            className="btn-press flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-300 hover:bg-slate-800 hover:text-white"
+          >
+            <Settings className="h-4 w-4" />
+            <span>Pengaturan Toko</span>
           </button>
         </div>
       </aside>
 
-      <header className="lg:hidden sticky top-0 z-30 flex items-center justify-between border-b bg-white/90 px-4 py-3 backdrop-blur-md">
+      {/* Header Mobile (HP / Tablet) */}
+      <header className="lg:hidden sticky top-0 z-30 flex items-center justify-between border-b border-slate-200/80 bg-white/90 px-4 py-2.5 backdrop-blur-md">
         <div className="flex items-center gap-2.5 min-w-0">
           <img
             src="/icon-kasir.png"
-            alt="Logo Kasirnya Cila"
-            className="h-9 w-9 shrink-0 rounded-xl object-cover shadow-sm ring-1 ring-pink-200"
+            alt={settings.namaToko || "Logo Toko"}
+            className="h-9 w-9 shrink-0 rounded-xl object-cover shadow-sm ring-1 ring-slate-200"
           />
           <div className="min-w-0">
-            <p data-testid="header-store-name" className="truncate text-sm font-extrabold leading-tight">{settings.namaToko}</p>
+            <p
+              data-testid="header-store-name"
+              className="truncate text-sm font-extrabold text-slate-900 leading-tight"
+            >
+              {settings.namaToko}
+            </p>
             <ModeBadge demo={Boolean(settings.demo)} username={activeUsername} />
           </div>
         </div>
-        <div className="flex gap-1">
-          <button data-testid="header-refresh-button" onClick={() => refresh()} className="grid h-11 w-11 place-items-center rounded-xl hover:bg-slate-100" aria-label="Muat ulang">
-            <RefreshCw className={`h-5 w-5 ${loading ? "animate-spin" : ""}`} />
+        <div className="flex items-center gap-1">
+          <button
+            data-testid="header-refresh-button"
+            onClick={() => refresh()}
+            className="btn-press grid h-10 w-10 place-items-center rounded-xl text-slate-600 hover:bg-slate-100"
+            aria-label="Sinkronisasi data"
+          >
+            <RefreshCw className={`h-5 w-5 ${loading ? "animate-spin text-blue-600" : ""}`} />
           </button>
-          <button data-testid="header-settings-button" onClick={() => setOpen(true)} className="grid h-11 w-11 place-items-center rounded-xl hover:bg-slate-100" aria-label="Pengaturan">
+          <button
+            data-testid="header-settings-button"
+            onClick={() => setOpen(true)}
+            className="btn-press grid h-10 w-10 place-items-center rounded-xl text-slate-600 hover:bg-slate-100"
+            aria-label="Pengaturan"
+          >
             <Settings className="h-5 w-5" />
           </button>
         </div>
       </header>
 
-      <main className="flex-1 lg:ml-60 pb-24 lg:pb-0">
+      {/* Area Konten Utama */}
+      <main className="flex-1 lg:ml-64 pb-24 lg:pb-6">
         {children}
       </main>
 
-      <nav className={`lg:hidden fixed bottom-0 inset-x-0 z-40 grid ${locked ? "grid-cols-3" : "grid-cols-4"} border-t bg-white pb-[env(safe-area-inset-bottom)]`}>
+      {/* Bottom Navigation Mobile */}
+      <nav
+        className={`lg:hidden fixed bottom-0 inset-x-0 z-40 grid ${
+          locked ? "grid-cols-3" : "grid-cols-4"
+        } border-t border-slate-200/90 bg-white/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(15,23,42,0.04)]`}
+      >
         {navItems.map((n) => (
-          <NavLink key={n.to} to={n.to} end data-testid={`bottom-nav-${n.id}`}
-            className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-bold transition-colors ${isActive ? "text-emerald-700" : "text-slate-500"}`}>
-            <n.icon className="h-5 w-5" /> {n.short || n.label}
+          <NavLink
+            key={n.to}
+            to={n.to}
+            end
+            data-testid={`bottom-nav-${n.id}`}
+            className={({ isActive }) =>
+              `flex flex-col items-center justify-center gap-1 py-2 text-[11px] font-bold transition-colors ${
+                isActive ? "text-blue-600" : "text-slate-500 hover:text-slate-800"
+              }`
+            }
+          >
+            {({ isActive }) => (
+              <>
+                <span
+                  className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
+                    isActive ? "bg-blue-50 text-blue-600" : "bg-transparent"
+                  }`}
+                >
+                  <n.icon className="h-5 w-5" />
+                </span>
+                <span>{n.short || n.label}</span>
+              </>
+            )}
           </NavLink>
         ))}
       </nav>
