@@ -1,6 +1,17 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { CheckCircle2, Database, FlaskConical, KeyRound, Loader2, Lock, LogOut, RotateCcw, Save, ShieldCheck, Store, Unlock } from "lucide-react";
+import {
+  CheckCircle2,
+  Database,
+  KeyRound,
+  Loader2,
+  Lock,
+  LogOut,
+  Save,
+  ShieldCheck,
+  Store,
+  Unlock,
+} from "lucide-react";
 import StoreDatabaseModal from "./StoreDatabaseModal";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "./ui/dialog";
 import { Input } from "./ui/input";
@@ -12,10 +23,14 @@ import { clearSavedLicense, getSavedLicense } from "../lib/license";
 import { getOwnerPin, isCashierMode, setCashierMode, setOwnerPin } from "../lib/ownerLock";
 import { applyBusinessPreset, BUSINESS_PRESETS } from "../lib/categories";
 import { postAction, errMsg } from "../lib/api";
-import { resetDemo } from "../lib/demo";
 
 const Field = ({ id, label, children }) => (
-  <div className="space-y-1.5"><Label htmlFor={id} className="text-xs font-bold uppercase tracking-wider text-slate-500">{label}</Label>{children}</div>
+  <div className="space-y-1.5">
+    <Label htmlFor={id} className="text-xs font-bold uppercase tracking-wider text-slate-500">
+      {label}
+    </Label>
+    {children}
+  </div>
 );
 
 export default function SettingsDialog({ open, onOpenChange }) {
@@ -72,7 +87,8 @@ export default function SettingsDialog({ open, onOpenChange }) {
       toast.error("PIN Owner salah!");
     }
   };
-    const logoutAccount = () => {
+
+  const logoutAccount = () => {
     clearSavedLicense();
     setSettings({ ...f, spreadsheetId: "", googleEmail: "", demo: false });
     toast.success("Berhasil keluar dari akun toko");
@@ -101,15 +117,9 @@ export default function SettingsDialog({ open, onOpenChange }) {
     reader.readAsDataURL(file);
   };
 
-  const save = async (demo) => {
-    const nextSettings = { ...f, demo };
+  const save = async () => {
+    const nextSettings = { ...f, demo: false };
     setSettings(nextSettings);
-
-    if (demo) {
-      toast.success("Mode Demo aktif — data contoh di perangkat ini");
-      onOpenChange(false);
-      return;
-    }
 
     setSaving(true);
     try {
@@ -131,21 +141,17 @@ export default function SettingsDialog({ open, onOpenChange }) {
       setSaving(false);
     }
   };
-
-  const demoReset = () => {
-    resetDemo();
-    setSettings({ ...f, demo: true });
-    toast.success("Data contoh direset");
-    onOpenChange(false);
-  };
-    return (
+  return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent data-testid="settings-dialog" className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent
+        data-testid="settings-dialog"
+        className="max-h-[92vh] overflow-y-auto rounded-3xl sm:max-w-lg"
+      >
         <DialogHeader>
-          <DialogTitle className="text-xl font-extrabold">
+          <DialogTitle className="text-xl font-extrabold text-slate-900">
             {locked ? "Mode Kasir Aktif" : "Pengaturan Toko & Keamanan"}
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="text-xs text-slate-500">
             {locked
               ? "Akses pengaturan toko, harga modal, dan laporan keuangan dikunci oleh Owner."
               : "Kelola profil toko, jenis usaha, kode QRIS, dan keamanan PIN Owner Anda."}
@@ -158,26 +164,31 @@ export default function SettingsDialog({ open, onOpenChange }) {
               <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
                 <div className="min-w-0">
                   <p className="flex items-center gap-1.5 font-extrabold text-slate-900">
-                    <Store className="h-3.5 w-3.5 text-emerald-600" />
+                    <Store className="h-3.5 w-3.5 text-blue-600" />
                     <span className="truncate">@{activeAccount.username}</span>
                   </p>
-                  <p className="mt-0.5 text-[11px] font-semibold text-slate-500">Mode Kasir Aktif</p>
+                  <p className="mt-0.5 text-[11px] font-semibold text-slate-500">
+                    Mode Kasir Aktif
+                  </p>
                 </div>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={logoutAccount}
-                  className="h-8 shrink-0 border-red-200 bg-white text-xs font-bold text-red-600 hover:bg-red-50"
+                  className="h-8 shrink-0 rounded-xl border-rose-200 bg-white text-xs font-bold text-rose-600 hover:bg-rose-50"
                 >
                   <LogOut className="mr-1.5 h-3.5 w-3.5" /> Logout
                 </Button>
               </div>
             )}
 
-            <form onSubmit={handleUnlockOwner} className="space-y-3 rounded-2xl border border-amber-300 bg-amber-50/80 p-4">
+            <form
+              onSubmit={handleUnlockOwner}
+              className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50/80 p-4"
+            >
               <div className="flex items-center gap-2 text-sm font-extrabold text-amber-950">
-                <Lock className="h-4 w-4 text-amber-700" />
+                <Lock className="h-4 w-4 text-amber-600" />
                 <span>Buka Kunci Mode Owner</span>
               </div>
               <p className="text-xs text-amber-900">
@@ -191,38 +202,52 @@ export default function SettingsDialog({ open, onOpenChange }) {
                   placeholder="Masukkan PIN Owner..."
                   value={pinInput}
                   onChange={(e) => setPinInput(e.target.value)}
-                  className="h-11 bg-white font-mono text-base font-bold tracking-widest"
+                  className="h-11 bg-white font-mono-code text-base font-bold tracking-widest"
                   autoFocus
                 />
-                <Button type="submit" className="h-11 shrink-0 bg-slate-900 px-4 font-bold text-white hover:bg-slate-800">
+                <Button
+                  type="submit"
+                  className="btn-press h-11 shrink-0 rounded-xl bg-slate-900 px-4 font-bold text-white hover:bg-slate-800"
+                >
                   <Unlock className="mr-1.5 h-4 w-4" /> Buka
                 </Button>
               </div>
             </form>
 
-            <details className="rounded-2xl border border-pink-200 bg-pink-50/70 p-3 text-xs text-slate-700" open>
-              <summary className="cursor-pointer font-extrabold text-pink-900">
+            <details
+              className="rounded-2xl border border-blue-200 bg-blue-50/60 p-3.5 text-xs text-slate-700"
+              open
+            >
+              <summary className="cursor-pointer font-extrabold text-blue-900">
                 Panduan Singkat Kasir &amp; Shortcut (Klik untuk Baca)
               </summary>
               <ol className="mt-2.5 list-decimal space-y-1.5 pl-4 text-[11px] leading-relaxed text-slate-700">
-                <li><b>Scan Barcode:</b> Klik tombol <b>Scan</b> (kamera HP otomatis Zoom 2.0x &amp; bisa scan banyak barang sekaligus) atau tembak langsung memakai alat scanner USB/Bluetooth di halaman Kasir.</li>
-                <li><b>Cetak Struk &amp; Nota:</b> Setelah pembayaran selesai, klik <b>Cetak Thermal</b>, <b>Download PDF</b>, <b>Print Printer Biasa</b>, atau <b>Kirim WA</b>.</li>
-                <li><b>Shortcut Keyboard PC/Windows:</b> <code>F2</code> Cari/Barcode · <code>F4</code> Uang Diterima · <code>F7</code> Uang Pas · <code>F8</code> Simpan Bayar · <code>F9</code> Buka Laci Kasir · <code>Esc</code> Transaksi Baru.</li>
-                <li><b>Mode Offline:</b> Jika internet mati, tetap lanjutkan transaksi—data otomatis tersinkron saat internet kembali aktif.</li>
+                <li>
+                  <b>Scan Barcode:</b> Klik tombol <b>Scan</b> (kamera HP otomatis Zoom 2.0x &amp; bisa scan banyak barang sekaligus) atau tembak langsung memakai alat scanner USB/Bluetooth di halaman Kasir.
+                </li>
+                <li>
+                  <b>Cetak Struk &amp; Nota:</b> Setelah pembayaran selesai, klik <b>Cetak Thermal</b>, <b>Unduh PDF</b>, <b>Print Biasa</b>, atau <b>Kirim WA</b>.
+                </li>
+                <li>
+                  <b>Shortcut Keyboard PC/Windows:</b> <code>F2</code> Cari/Barcode · <code>F4</code> Uang Diterima · <code>F7</code> Uang Pas · <code>F8</code> Simpan Bayar · <code>F9</code> Buka Laci Kasir · <code>Esc</code> Transaksi Baru.
+                </li>
+                <li>
+                  <b>Mode Offline:</b> Jika internet mati, tetap lanjutkan transaksi—data otomatis tersinkron saat internet kembali aktif.
+                </li>
               </ol>
             </details>
           </div>
         ) : (
-                    <>
+          <>
             <div className="min-w-0 space-y-4">
               {activeAccount && (
                 <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
                   <div className="min-w-0">
                     <p className="flex items-center gap-1.5 font-extrabold text-slate-900">
-                      <Store className="h-3.5 w-3.5 text-emerald-600" />
+                      <Store className="h-3.5 w-3.5 text-blue-600" />
                       <span className="truncate">@{activeAccount.username}</span>
                     </p>
-                    <p className="mt-0.5 flex items-center gap-1 font-mono text-[11px] text-slate-500">
+                    <p className="mt-0.5 flex items-center gap-1 font-mono-code text-[11px] text-slate-500">
                       <KeyRound className="h-3 w-3" /> {activeAccount.productKey}
                     </p>
                   </div>
@@ -231,34 +256,37 @@ export default function SettingsDialog({ open, onOpenChange }) {
                     variant="outline"
                     size="sm"
                     onClick={logoutAccount}
-                    className="h-8 shrink-0 border-red-200 bg-white text-xs font-bold text-red-600 hover:bg-red-50"
+                    className="h-8 shrink-0 rounded-xl border-rose-200 bg-white text-xs font-bold text-rose-600 hover:bg-rose-50"
                   >
                     <LogOut className="mr-1.5 h-3.5 w-3.5" /> Logout
                   </Button>
                 </div>
               )}
 
-           <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-3 text-xs text-emerald-900">
-             <div className="flex items-center gap-2.5">
-               <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-               <div>
-                 <p className="font-extrabold">Database Cloud Toko Aktif (@{activeAccount?.username || f.username})</p>
-                 <p className="text-[11px] text-emerald-800">Semua perangkat Kasir &amp; Owner tersinkron otomatis.</p>
-               </div>
-             </div>
-             <Button
-               type="button"
-               size="sm"
-               onClick={() => setDbOpen(true)}
-               className="h-8 bg-emerald-700 px-3 text-xs font-extrabold text-white hover:bg-emerald-800"
-             >
-               <Database className="mr-1.5 h-3.5 w-3.5" /> Lihat Database
-             </Button>
-           </div>
-
-              <div className="rounded-2xl border border-pink-200 bg-pink-50/70 p-3.5 space-y-2.5">
-                <div className="flex items-center gap-2 text-sm font-extrabold text-pink-950">
-                  <ShieldCheck className="h-4 w-4 text-emerald-700" />
+              <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-3 text-xs text-emerald-900">
+                <div className="flex items-center gap-2.5">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                  <div>
+                    <p className="font-extrabold">
+                      Database Cloud Toko Aktif (@{activeAccount?.username || f.username})
+                    </p>
+                    <p className="text-[11px] text-emerald-800">
+                      Semua perangkat Kasir &amp; Owner tersinkron otomatis.
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setDbOpen(true)}
+                  className="btn-press h-8 rounded-xl bg-emerald-700 px-3 text-xs font-extrabold text-white hover:bg-emerald-800"
+                >
+                  <Database className="mr-1.5 h-3.5 w-3.5" /> Lihat Database
+                </Button>
+              </div>
+              <div className="space-y-2.5 rounded-2xl border border-blue-200 bg-blue-50/60 p-3.5">
+                <div className="flex items-center gap-2 text-sm font-extrabold text-blue-950">
+                  <ShieldCheck className="h-4 w-4 text-blue-600" />
                   <span>Keamanan PIN Owner &amp; Mode Kasir</span>
                 </div>
                 <p className="text-xs text-slate-600">
@@ -272,12 +300,12 @@ export default function SettingsDialog({ open, onOpenChange }) {
                     placeholder="PIN 4-6 angka"
                     value={newPin}
                     onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ""))}
-                    className="h-10 bg-white font-mono text-sm font-bold tracking-widest"
+                    className="h-10 bg-white font-mono-code text-sm font-bold tracking-widest"
                   />
                   <Button
                     type="button"
                     onClick={handleEnableCashierMode}
-                    className="h-10 shrink-0 bg-slate-900 px-3.5 text-xs font-extrabold text-white hover:bg-slate-800"
+                    className="btn-press h-10 shrink-0 rounded-xl bg-slate-900 px-3.5 text-xs font-extrabold text-white hover:bg-slate-800"
                   >
                     <Lock className="mr-1.5 h-3.5 w-3.5" /> Kunci Mode Kasir
                   </Button>
@@ -289,17 +317,41 @@ export default function SettingsDialog({ open, onOpenChange }) {
                   id="jenisUsaha"
                   value={f.jenisUsaha || "otomotif"}
                   onChange={handleBusinessChange}
-                  className="h-10 w-full rounded-xl border border-input bg-white px-3 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="h-10 w-full rounded-xl border border-input bg-white px-3 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 >
                   {Object.entries(BUSINESS_PRESETS).map(([key, val]) => (
-                    <option key={key} value={key}>{val.label}</option>
+                    <option key={key} value={key}>
+                      {val.label}
+                    </option>
                   ))}
                 </select>
               </Field>
 
-              <Field id="namaToko" label="Nama Toko"><Input id="namaToko" data-testid="settings-store-name-input" value={f.namaToko} onChange={set("namaToko")} /></Field>
-              <Field id="alamatToko" label="Alamat / No HP Toko"><Input id="alamatToko" data-testid="settings-store-address-input" value={f.alamatToko} onChange={set("alamatToko")} /></Field>
-              <Field id="pesanPenutup" label="Pesan Penutup Struk"><Textarea id="pesanPenutup" rows={2} data-testid="settings-footer-input" value={f.pesanPenutup} onChange={set("pesanPenutup")} /></Field>
+              <Field id="namaToko" label="Nama Toko">
+                <Input
+                  id="namaToko"
+                  data-testid="settings-store-name-input"
+                  value={f.namaToko}
+                  onChange={set("namaToko")}
+                />
+              </Field>
+              <Field id="alamatToko" label="Alamat / No HP Toko">
+                <Input
+                  id="alamatToko"
+                  data-testid="settings-store-address-input"
+                  value={f.alamatToko}
+                  onChange={set("alamatToko")}
+                />
+              </Field>
+              <Field id="pesanPenutup" label="Pesan Penutup Struk">
+                <Textarea
+                  id="pesanPenutup"
+                  rows={2}
+                  data-testid="settings-footer-input"
+                  value={f.pesanPenutup}
+                  onChange={set("pesanPenutup")}
+                />
+              </Field>
 
               <div className="space-y-1.5 rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
                 <Label className="text-xs font-bold uppercase tracking-wider text-slate-600">
@@ -307,10 +359,16 @@ export default function SettingsDialog({ open, onOpenChange }) {
                 </Label>
                 {f.qrisImage && (
                   <div className="flex items-center gap-3 rounded-xl border bg-white p-2">
-                    <img src={f.qrisImage} alt="Preview QRIS" className="h-16 w-16 rounded-lg border object-contain" />
+                    <img
+                      src={f.qrisImage}
+                      alt="Preview QRIS"
+                      className="h-16 w-16 rounded-lg border object-contain"
+                    />
                     <div className="min-w-0 flex-1 text-xs">
                       <p className="font-bold text-emerald-700">QRIS Aktif</p>
-                      <p className="text-[11px] text-slate-500">Klik &quot;Simpan Pengaturan Toko&quot; di bawah untuk menyimpan permanen.</p>
+                      <p className="text-[11px] text-slate-500">
+                        Klik &quot;Simpan Pengaturan Toko&quot; di bawah untuk menyimpan permanen.
+                      </p>
                     </div>
                     <button
                       type="button"
@@ -331,36 +389,50 @@ export default function SettingsDialog({ open, onOpenChange }) {
             </div>
 
             <div className="mt-2 grid gap-2">
-              <Button data-testid="settings-save-api-button" className="h-12 font-bold" disabled={saving} onClick={() => save(false)}>
-                {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+              <Button
+                data-testid="settings-save-api-button"
+                className="btn-press h-12 rounded-xl bg-blue-600 font-extrabold text-white shadow-sm hover:bg-blue-700"
+                disabled={saving}
+                onClick={save}
+              >
+                {saving ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Save className="mr-2 h-4 w-4" />
+                )}
                 {saving ? "Menyimpan..." : "Simpan Pengaturan Toko"}
               </Button>
-              <div className="grid grid-cols-2 gap-2">
-                <Button data-testid="settings-demo-button" variant="outline" className="h-11 border-amber-300 bg-amber-50 text-xs font-bold text-amber-800 hover:bg-amber-100" onClick={() => save(true)}>
-                  <FlaskConical className="mr-1.5 h-3.5 w-3.5" /> Mode Demo
-                </Button>
-                <Button data-testid="settings-demo-reset-button" variant="outline" className="h-11 text-xs font-semibold" onClick={demoReset}>
-                  <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Reset Demo
-                </Button>
-              </div>
 
-              <details className="mt-1 rounded-2xl border border-pink-200 bg-pink-50/70 p-3 text-xs text-slate-700">
-                <summary className="cursor-pointer font-extrabold text-pink-900">
+              <details className="mt-1 rounded-2xl border border-blue-200 bg-blue-50/60 p-3.5 text-xs text-slate-700">
+                <summary className="cursor-pointer font-extrabold text-blue-900">
                   Panduan Singkat Cara Pakai &amp; Shortcut (Klik untuk Baca)
                 </summary>
                 <ol className="mt-2.5 list-decimal space-y-1.5 pl-4 text-[11px] leading-relaxed text-slate-700">
-                  <li><b>Database Cloud Otomatis:</b> Seluruh stok, penjualan &amp; keuangan otomatis tersinkron ke semua perangkat Kasir &amp; Owner toko Anda.</li>
-                  <li><b>Tambah Produk &amp; Kategori:</b> Buka menu <b>Produk</b> &gt; klik <b>+ Tambah</b>. Gunakan tombol <b>Atur Kategori</b> untuk menyesuaikan kategori barang toko Anda.</li>
-                  <li><b>Scan Barcode:</b> Klik tombol <b>Scan</b> (kamera HP otomatis Zoom 2.0x &amp; bisa scan banyak barang sekaligus) atau langsung tembak menggunakan alat scanner USB/Bluetooth di halaman Kasir.</li>
-                  <li><b>Cetak Struk &amp; Nota:</b> Setelah pembayaran selesai, klik <b>Cetak Thermal</b>, <b>Download PDF</b>, <b>Print Printer Biasa</b>, atau <b>Kirim WA</b>.</li>
-                  <li><b>Shortcut Keyboard &amp; Laci Kasir (Windows):</b> <code>F2</code> Cari/Barcode · <code>F4</code> Uang Diterima · <code>F7</code> Uang Pas · <code>F8</code> Simpan Bayar · <code>F9</code> Buka Laci Kasir · <code>Esc</code> Transaksi Baru.</li>
-                  <li><b>Mode Offline:</b> Jika internet mati, tetap lanjutkan transaksi—data otomatis tersinkron saat internet kembali aktif.</li>
+                  <li>
+                    <b>Database Cloud Otomatis:</b> Seluruh stok, penjualan &amp; keuangan otomatis tersinkron ke semua perangkat Kasir &amp; Owner toko Anda.
+                  </li>
+                  <li>
+                    <b>Tambah Produk &amp; Kategori:</b> Buka menu <b>Produk</b> &gt; klik <b>+ Tambah Produk</b>. Gunakan tombol <b>Atur Kategori</b> untuk menyesuaikan kategori barang toko Anda.
+                  </li>
+                  <li>
+                    <b>Scan Barcode:</b> Klik tombol <b>Scan</b> (kamera HP otomatis Zoom 2.0x &amp; bisa scan banyak barang sekaligus) atau langsung tembak menggunakan alat scanner USB/Bluetooth di halaman Kasir.
+                  </li>
+                  <li>
+                    <b>Cetak Struk &amp; Nota:</b> Setelah pembayaran selesai, klik <b>Cetak Thermal</b>, <b>Unduh PDF</b>, <b>Print Biasa</b>, atau <b>Kirim WA</b>.
+                  </li>
+                  <li>
+                    <b>Shortcut Keyboard &amp; Laci Kasir (Windows):</b> <code>F2</code> Cari/Barcode · <code>F4</code> Uang Diterima · <code>F7</code> Uang Pas · <code>F8</code> Simpan Bayar · <code>F9</code> Buka Laci Kasir · <code>Esc</code> Transaksi Baru.
+                  </li>
+                  <li>
+                    <b>Mode Offline:</b> Jika internet mati, tetap lanjutkan transaksi—data otomatis tersinkron saat internet kembali aktif.
+                  </li>
                 </ol>
               </details>
             </div>
           </>
         )}
-               <StoreDatabaseModal open={dbOpen} onClose={() => setDbOpen(false)} />
+
+        <StoreDatabaseModal open={dbOpen} onClose={() => setDbOpen(false)} />
       </DialogContent>
     </Dialog>
   );
