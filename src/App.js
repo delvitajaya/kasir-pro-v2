@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, HashRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster, toast } from "sonner";
 import { DataProvider } from "./context/DataContext";
 import Layout from "./components/Layout";
@@ -34,8 +34,13 @@ export default function App() {
     };
   }, []);
 
+  const Router =
+    typeof window !== "undefined" && window.location.protocol === "file:"
+      ? HashRouter
+      : BrowserRouter;
+
   return (
-    <BrowserRouter>
+    <Router>
       <Toaster
         richColors
         position="top-center"
@@ -61,6 +66,6 @@ export default function App() {
           </Layout>
         </DataProvider>
       </LicenseGate>
-    </BrowserRouter>
+    </Router>
   );
 }
