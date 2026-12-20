@@ -6,12 +6,12 @@ import { Button } from "../ui/button";
 import { rupiah, phoneKey, addDaysISO } from "../../lib/format";
 import { useData } from "../../context/DataContext";
 
-const METHODS = Array.of(
+const METHODS = [
   { id: "Tunai", icon: Banknote },
   { id: "QRIS", icon: QrCode },
   { id: "Transfer", icon: Landmark },
-  { id: "Kasbon", icon: NotebookPen }
-);
+  { id: "Kasbon", icon: NotebookPen },
+];
 const PECAHAN = Array.of(10000, 20000, 50000, 100000);
 const TEMPO = Array.of(7, 14, 30);
 const toNum = (v) => Number(String(v).replace(/\D/g, "")) || 0;
@@ -51,12 +51,25 @@ const Tunai = ({ total, pay, setPay }) => {
   const kembali = pay.uang - total;
   const cukup = kembali >= 0;
   return (
-    <div className="space-y-2">
-      <Label className="text-xs font-bold uppercase tracking-wider text-slate-500">Uang Diterima</Label>
+    <div className="space-y-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3">
+      <div className="flex items-center justify-between">
+        <Label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+          Uang Diterima
+        </Label>
+        {pay.uang > 0 && (
+          <button
+            type="button"
+            onClick={() => setPay({ ...pay, uang: 0 })}
+            className="text-[11px] font-bold text-slate-400 hover:text-rose-600"
+          >
+            Reset
+          </button>
+        )}
+      </div>
       <Input
         data-testid="cash-received-input"
         inputMode="numeric"
-        className="h-12 font-mono text-lg font-bold"
+        className="h-12 bg-white font-mono-code text-lg font-extrabold text-slate-900"
         value={pay.uang ? pay.uang.toLocaleString("id-ID") : ""}
         placeholder="0"
         onChange={(e) => handleMoneyChange(e, (num) => setPay({ ...pay, uang: num }))}
@@ -66,10 +79,9 @@ const Tunai = ({ total, pay, setPay }) => {
           type="button"
           data-testid="cash-quick-exact"
           onClick={() => setPay({ ...pay, uang: total })}
-          style={{ backgroundColor: "#ffffff", color: "#240b2c", borderColor: "#f472b6" }}
-          className="h-11 rounded-lg border text-[11px] font-extrabold shadow-2xs"
+          className="btn-press h-10 rounded-xl border border-blue-200 bg-blue-50 text-[11px] font-extrabold text-blue-700 hover:bg-blue-100"
         >
-          Uang Pas
+          Pas
         </button>
         {PECAHAN.map((p) => (
           <button
@@ -77,26 +89,23 @@ const Tunai = ({ total, pay, setPay }) => {
             key={p}
             data-testid={`cash-quick-${p}`}
             onClick={() => setPay({ ...pay, uang: p })}
-            className="h-11 rounded-lg border bg-white font-mono text-[11px] font-bold hover:border-emerald-500"
+            className="btn-press h-10 rounded-xl border border-slate-200 bg-white font-mono-code text-[11px] font-bold text-slate-700 hover:border-blue-400 hover:text-blue-700"
           >
             {p / 1000}rb
           </button>
         ))}
       </div>
       <div
-        style={{
-          backgroundColor: cukup ? "#15803d" : "#b91c1c",
-          color: "#ffffff",
-        }}
-        className="flex items-center justify-between rounded-xl px-3.5 py-2.5 shadow-sm"
+        className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-white shadow-xs ${
+          cukup ? "bg-emerald-600" : "bg-rose-600"
+        }`}
       >
-        <span style={{ color: "#ffffff" }} className="text-sm font-extrabold">
-          {cukup ? "Kembalian" : "Kurang"}
+        <span className="text-xs font-extrabold uppercase tracking-wider">
+          {cukup ? "Kembalian" : "Kurang Bayar"}
         </span>
         <span
           data-testid="cash-change-amount"
-          style={{ color: "#ffffff" }}
-          className="font-mono text-base font-extrabold"
+          className="font-mono-code text-base font-extrabold"
         >
           {rupiah(Math.abs(kembali))}
         </span>
@@ -110,39 +119,41 @@ const QrisBox = ({ total, settings }) => {
 
   if (!qrisImg) {
     return (
-      <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-center text-xs text-amber-900">
+      <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-3.5 text-center text-xs text-amber-900">
         <p className="font-bold">Gambar QRIS Toko belum diunggah.</p>
-        <p className="mt-0.5 text-[11px]">Buka <b>Pengaturan</b> (Mode Owner) untuk mengunggah kode QRIS toko Anda.</p>
+        <p className="mt-1 text-[11px] text-amber-800">
+          Buka <b>Pengaturan Toko</b> (Mode Owner) untuk mengunggah kode QRIS toko Anda.
+        </p>
       </div>
     );
   }
 
   return (
     <>
-      <div className="rounded-2xl border border-pink-200 bg-white p-3 text-center shadow-2xs">
+      <div className="rounded-2xl border border-blue-200 bg-blue-50/40 p-3.5 text-center">
         <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
           Scan QRIS · {settings?.namaToko || "Toko"}
         </p>
-        <p className="mt-0.5 font-mono text-base font-extrabold text-emerald-700">{rupiah(total)}</p>
+        <p className="mt-0.5 font-mono-code text-lg font-extrabold text-blue-700">{rupiah(total)}</p>
         <img
           src={qrisImg}
           alt="Kode QRIS Toko"
           onClick={() => setZoomed(true)}
-          className="mx-auto mt-2 max-h-48 w-auto cursor-pointer rounded-xl border border-slate-200 bg-white p-1.5 object-contain"
+          className="mx-auto mt-2 max-h-44 w-auto cursor-pointer rounded-xl border border-slate-200 bg-white p-1.5 object-contain shadow-2xs"
         />
         <button
           type="button"
           onClick={() => setZoomed(true)}
-          className="mt-2 inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
+          className="btn-press mt-2.5 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-700 shadow-2xs hover:bg-slate-50"
         >
-          <Maximize2 className="h-3 w-3" /> Perbesar QRIS
+          <Maximize2 className="h-3 w-3 text-blue-600" /> Perbesar Layar QRIS
         </button>
       </div>
 
       {zoomed && (
         <div
           onClick={() => setZoomed(false)}
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/85 p-4 text-white backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950/85 p-4 text-white backdrop-blur-xs"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -160,13 +171,17 @@ const QrisBox = ({ total, settings }) => {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="mt-1 font-mono text-2xl font-extrabold text-emerald-700">{rupiah(total)}</p>
+            <p className="mt-1 font-mono-code text-2xl font-extrabold text-blue-700">
+              {rupiah(total)}
+            </p>
             <img
               src={qrisImg}
               alt="Kode QRIS Toko"
               className="mx-auto mt-3 max-h-[60vh] w-full rounded-2xl border border-slate-200 bg-white p-2 object-contain"
             />
-            <p className="mt-2 text-xs text-slate-500">Tunjukkan layar ini ke pembeli untuk scan pembayaran</p>
+            <p className="mt-2.5 text-xs text-slate-500">
+              Tunjukkan layar ini ke pembeli untuk scan pembayaran
+            </p>
           </div>
         </div>
       )}
@@ -183,36 +198,82 @@ const PhoneInput = ({ testid, className, pay, setPay, known }) => {
   const match = known[phoneKey(pay.hp)];
   return (
     <div className="min-w-0">
-      <Input data-testid={testid} inputMode="tel" className={className} placeholder="No HP/WA (opsional)" value={pay.hp} onChange={onChange} />
-      {match && <p data-testid={`${testid}-match`} className="mt-0.5 truncate text-[11px] font-semibold text-emerald-700">Pelanggan dikenal: {match}</p>}
+      <Input
+        data-testid={testid}
+        inputMode="tel"
+        className={className}
+        placeholder="No HP/WA (opsional)"
+        value={pay.hp}
+        onChange={onChange}
+      />
+      {match && (
+        <p
+          data-testid={`${testid}-match`}
+          className="mt-0.5 truncate text-[11px] font-semibold text-blue-700"
+        >
+          Pelanggan dikenal: {match}
+        </p>
+      )}
     </div>
   );
 };
 
 const Kasbon = ({ total, pay, setPay, known }) => (
-  <div className="space-y-2 rounded-xl border border-orange-200 bg-orange-50/60 p-3">
-    <Input data-testid="kasbon-name-input" list="pelanggan-list" className="h-11 bg-white" placeholder="Nama Pelanggan (wajib)" value={pay.nama} onChange={(e) => setPay({ ...pay, nama: e.target.value })} />
-    <PhoneInput testid="kasbon-phone-input" className="h-11 bg-white" pay={pay} setPay={setPay} known={known} />
-    <div className="flex items-center gap-2">
-      <Label className="w-28 text-xs font-bold text-slate-600">DP / Uang Muka</Label>
+  <div className="space-y-2.5 rounded-2xl border border-amber-200 bg-amber-50/60 p-3">
+    <Input
+      data-testid="kasbon-name-input"
+      list="pelanggan-list"
+      className="h-10 bg-white text-sm font-semibold"
+      placeholder="Nama Pelanggan (wajib)"
+      value={pay.nama}
+      onChange={(e) => setPay({ ...pay, nama: e.target.value })}
+    />
+    <PhoneInput
+      testid="kasbon-phone-input"
+      className="h-10 bg-white text-sm"
+      pay={pay}
+      setPay={setPay}
+      known={known}
+    />
+    <div className="flex items-center justify-between gap-2">
+      <Label className="text-xs font-bold text-slate-600">DP / Uang Muka</Label>
       <Input
         data-testid="kasbon-dp-input"
         inputMode="numeric"
-        className="h-11 bg-white font-mono"
+        className="h-10 w-40 bg-white text-right font-mono-code font-bold"
         value={pay.dp ? pay.dp.toLocaleString("id-ID") : ""}
         placeholder="0"
         onChange={(e) => handleMoneyChange(e, (num) => setPay({ ...pay, dp: num }))}
       />
     </div>
-    <div className="flex flex-wrap items-center gap-2">
-      <Label className="w-28 text-xs font-bold text-slate-600">Jatuh Tempo</Label>
-      <Input data-testid="kasbon-due-date-input" type="date" className="h-11 w-40 bg-white font-mono" value={pay.tempo || addDaysISO(14)} onChange={(e) => setPay({ ...pay, tempo: e.target.value })} />
-      {TEMPO.map((d) => (
-        <button key={d} type="button" data-testid={`kasbon-due-${d}`} onClick={() => setPay({ ...pay, tempo: addDaysISO(d) })} className="h-9 rounded-lg border bg-white px-2 text-[11px] font-bold hover:border-orange-400">{d} hr</button>
-      ))}
+    <div className="flex flex-wrap items-center justify-between gap-1.5">
+      <Label className="text-xs font-bold text-slate-600">Jatuh Tempo</Label>
+      <div className="flex items-center gap-1">
+        <Input
+          data-testid="kasbon-due-date-input"
+          type="date"
+          className="h-9 w-36 bg-white font-mono-code text-xs"
+          value={pay.tempo || addDaysISO(14)}
+          onChange={(e) => setPay({ ...pay, tempo: e.target.value })}
+        />
+        {TEMPO.map((d) => (
+          <button
+            key={d}
+            type="button"
+            data-testid={`kasbon-due-${d}`}
+            onClick={() => setPay({ ...pay, tempo: addDaysISO(d) })}
+            className="btn-press h-9 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-bold text-slate-700 hover:border-amber-400"
+          >
+            {d}h
+          </button>
+        ))}
+      </div>
     </div>
-    <div className="flex justify-between text-sm font-bold text-orange-800">
-      <span>Sisa Kasbon</span><span data-testid="kasbon-remaining-amount" className="font-mono">{rupiah(Math.max(0, total - pay.dp))}</span>
+    <div className="flex items-center justify-between border-t border-amber-200/80 pt-2 text-sm font-extrabold text-amber-900">
+      <span>Sisa Kasbon</span>
+      <span data-testid="kasbon-remaining-amount" className="font-mono-code">
+        {rupiah(Math.max(0, total - pay.dp))}
+      </span>
     </div>
   </div>
 );
@@ -220,16 +281,29 @@ const Kasbon = ({ total, pay, setPay, known }) => (
 export default function PaymentPanel({ total, pay, setPay, onSubmit, saving, disabled }) {
   const { penjualan, kasbon, settings } = useData();
   const all = penjualan.concat(kasbon).sort((a, b) => new Date(a.tanggal) - new Date(b.tanggal));
-  const customers = Array.from(new Set(all.map((x) => String(x.namaPelanggan || "").trim()).filter(Boolean)));
+  const customers = Array.from(
+    new Set(all.map((x) => String(x.namaPelanggan || "").trim()).filter(Boolean))
+  );
   const known = {};
-  all.forEach((x) => { const k = phoneKey(x.noHp); if (k && x.namaPelanggan) known[k] = String(x.namaPelanggan).trim(); });
+  all.forEach((x) => {
+    const k = phoneKey(x.noHp);
+    if (k && x.namaPelanggan) known[k] = String(x.namaPelanggan).trim();
+  });
 
   return (
     <div className="space-y-3">
-      <div className="flex items-end justify-between">
-        <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Total Belanja</span>
-        <span data-testid="cart-total-amount" className="font-mono text-3xl font-extrabold tracking-tight text-slate-900">{rupiah(total)}</span>
+      <div className="flex items-baseline justify-between rounded-2xl bg-slate-900 px-4 py-3 text-white">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+          Total Tagihan
+        </span>
+        <span
+          data-testid="cart-total-amount"
+          className="font-mono-code text-2xl font-extrabold tracking-tight text-white"
+        >
+          {rupiah(total)}
+        </span>
       </div>
+
       <div className="grid grid-cols-4 gap-1.5">
         {METHODS.map((m) => {
           const active = pay.metode === m.id;
@@ -239,40 +313,62 @@ export default function PaymentPanel({ total, pay, setPay, onSubmit, saving, dis
               key={m.id}
               data-testid={`payment-method-${m.id.toLowerCase()}`}
               onClick={() => setPay({ ...pay, metode: m.id })}
-              style={
+              className={`btn-press flex h-14 flex-col items-center justify-center gap-1 rounded-xl border text-[11px] font-extrabold transition-all ${
                 active
-                  ? {
-                      backgroundColor: "#ffffff",
-                      color: "#240b2c",
-                      borderColor: "#be185d",
-                      boxShadow: "0 4px 12px rgba(190, 24, 93, 0.28)",
-                    }
-                  : {
-                      backgroundColor: "rgba(148, 163, 184, 0.16)",
-                      color: "inherit",
-                      borderColor: "rgba(148, 163, 184, 0.35)",
-                    }
-              }
-              className="flex h-14 flex-col items-center justify-center gap-0.5 rounded-xl border-2 text-[11px] font-extrabold transition-all"
+                  ? "border-blue-600 bg-blue-600 text-white shadow-sm shadow-blue-600/20"
+                  : "border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:bg-slate-50"
+              }`}
             >
-              <m.icon style={active ? { color: "#be185d" } : undefined} className="h-4 w-4" />
-              <span style={active ? { color: "#240b2c" } : undefined}>{m.id}</span>
+              <m.icon className={`h-4 w-4 ${active ? "text-white" : "text-slate-500"}`} />
+              <span>{m.id}</span>
             </button>
           );
         })}
       </div>
+
       {pay.metode === "Tunai" && <Tunai total={total} pay={pay} setPay={setPay} />}
       {pay.metode === "QRIS" && <QrisBox total={total} settings={settings} />}
       {pay.metode === "Kasbon" && <Kasbon total={total} pay={pay} setPay={setPay} known={known} />}
+
       {pay.metode !== "Kasbon" && (
         <div className="grid grid-cols-2 gap-2">
-          <Input data-testid="customer-name-input" list="pelanggan-list" className="h-10 text-sm" placeholder="Nama Pelanggan (opsional)" value={pay.nama} onChange={(e) => setPay({ ...pay, nama: e.target.value })} />
-          <PhoneInput testid="customer-phone-input" className="h-10 text-sm" pay={pay} setPay={setPay} known={known} />
+          <Input
+            data-testid="customer-name-input"
+            list="pelanggan-list"
+            className="h-10 text-xs"
+            placeholder="Nama Pelanggan (opsional)"
+            value={pay.nama}
+            onChange={(e) => setPay({ ...pay, nama: e.target.value })}
+          />
+          <PhoneInput
+            testid="customer-phone-input"
+            className="h-10 text-xs"
+            pay={pay}
+            setPay={setPay}
+            known={known}
+          />
         </div>
       )}
-      <datalist id="pelanggan-list">{customers.map((c) => <option key={c} value={c} />)}</datalist>
-      <Button data-testid="checkout-submit-button" disabled={disabled || saving} onClick={onSubmit} className="h-14 w-full text-base font-extrabold">
-        {saving ? <><Loader2 className="mr-2 h-5 w-5 animate-spin" /> Menyimpan...</> : `Simpan Transaksi · ${rupiah(total)}`}
+
+      <datalist id="pelanggan-list">
+        {customers.map((c) => (
+          <option key={c} value={c} />
+        ))}
+      </datalist>
+
+      <Button
+        data-testid="checkout-submit-button"
+        disabled={disabled || saving}
+        onClick={onSubmit}
+        className="btn-press h-13 w-full rounded-xl bg-blue-600 text-sm font-extrabold text-white shadow-md shadow-blue-600/25 hover:bg-blue-700"
+      >
+        {saving ? (
+          <>
+            <Loader2 className="mr-2 h-5 w-5 animate-spin" /> Menyimpan Transaksi...
+          </>
+        ) : (
+          `Selesaikan Transaksi · ${rupiah(total)}`
+        )}
       </Button>
     </div>
   );
