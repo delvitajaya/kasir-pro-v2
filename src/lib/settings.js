@@ -1,22 +1,55 @@
-export const DEFAULT_API_URL =
-  "https://script.googleusercontent.com/macros/echo?user_content_key=AUkAhnSipPAwoNLyN1QKbZboOCb0q7DqlwGKQbu8w2EZ7E3SAHoWFGfwc_MHyAE9DyK4xkNIN5YHES3Vw05X-O_FNwkBKqhB9Uz-U1JuxRjwQhyeKKZ25QpbuFlnPjgWJzXB51JR46aOJLUezwmzvJZFsyl43EXspsjhWv_ps9DAJ5t1qmU2lzLjw5YtI35eoGC3hP0j0d8urNZ9Bbzf6ylVMgATiH_9rv6SoT56LbJ2nh6lNTTJ9Db0-PxzScob-qET5xNOz3oVvj8-OGhEZHC4L7H6J2H7KQ&lib=MOOQOECzM2UcrP-Ysfz0izg9yXvOO6Xh-";
+const SETTINGS_KEY = 'kasir_pro_store_settings_v2';
 
-const KEY = "kasir_settings";
+export const BUSINESS_TYPES = [
+  { id: 'retail', label: 'Toko Retail / Kelontong / Minimarket', hasVehicle: false },
+  { id: 'bengkel', label: 'Bengkel & Toko Sparepart', hasVehicle: true },
+  { id: 'fnb', label: 'Kafe / Warung Makan / Minuman', hasVehicle: false },
+  { id: 'general', label: 'Usaha Umum / Grosir', hasVehicle: false },
+];
 
 export const DEFAULT_SETTINGS = {
-  namaToko: "Berkah Sparepart Mobil",
-  alamatToko: "Jl. Merdeka No. 1 - 0812xxxx",
-  pesanPenutup: "Terima kasih, selamat belanja kembali!",
-  apiUrl: DEFAULT_API_URL,
-  demo: false,
+  storeName: 'Toko Sejahtera',
+  storeTagline: 'Melayani Sepenuh Hati',
+  storeAddress: 'Jl. Raya Utama No. 1',
+  storePhone: '0812-0000-0000',
+  storeLogo: '',
+  businessType: 'retail', // 'retail' | 'bengkel' | 'fnb' | 'general'
+  receiptFooter: 'Terima kasih atas kunjungan Anda!\nBarang yang sudah dibeli tidak dapat ditukar.',
+  taxRate: 0,
+  enableSound: true,
+  printerWidth: '58mm',
 };
 
-export const loadSettings = () => {
+export function getSettings() {
   try {
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(KEY) || "{}") };
-  } catch {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) {
+      // Migrasi dari pengaturan lama jika ada
+      const legacy = localStorage.getItem('storeSettings') || localStorage.getItem('kasir_settings');
+      if (legacy) {
+        return { ...DEFAULT_SETTINGS, ...JSON.parse(legacy) };
+      }
+      return DEFAULT_SETTINGS;
+    }
+    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+  } catch (e) {
     return DEFAULT_SETTINGS;
   }
-};
+}
 
-export const saveSettings = (s) => localStorage.setItem(KEY, JSON.stringify(s));
+export function saveSettings(newSettings) {
+  try {
+    const merged = { ...getSettings(), ...newSettings };
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(merged));
+    window.dispatchEvent(new Event('store-settings-updated'));
+    return merged;
+  } catch (e) {
+    console.error('Gagal menyimpan pengaturan:', e);
+    return newSettings;
+  }
+}
+
+export function isVehicleFeatureEnabled() {
+  const settings = getSettings();
+  return settings.businessType === 'bengkel';
+}
