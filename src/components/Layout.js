@@ -6,10 +6,11 @@ import {
   BookOpen,
   Wallet,
   Settings,
-  FlaskConical,
   RefreshCw,
   ShieldCheck,
   Lock,
+  WifiOff,
+  CloudUpload,
 } from "lucide-react";
 import { useData } from "../context/DataContext";
 import { getSavedLicense } from "../lib/license";
@@ -37,8 +38,10 @@ const sidebarLinkCls = ({ isActive }) =>
       : "text-slate-300 hover:bg-slate-800/80 hover:text-white"
   }`;
 
-const ModeBadge = ({ demo, username, dark = false }) => {
-  const { pending } = useData();
+const ModeBadge = ({ username, dark = false }) => {
+  const { pending, online, flushOutbox } = useData();
+  const isOnline = online !== false;
+
   return (
     <div className="mt-1 flex flex-wrap items-center gap-1.5">
       {username && (
@@ -50,41 +53,57 @@ const ModeBadge = ({ demo, username, dark = false }) => {
           @{username}
         </span>
       )}
+
       <span
         data-testid="mode-badge"
         className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-          demo
-            ? "bg-amber-500/20 text-amber-500 ring-1 ring-inset ring-amber-500/30"
+          isOnline
+            ? dark
+              ? "bg-emerald-500/20 text-emerald-400 ring-1 ring-inset ring-emerald-500/30"
+              : "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200"
             : dark
-            ? "bg-emerald-500/20 text-emerald-400 ring-1 ring-inset ring-emerald-500/30"
-            : "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200"
+            ? "bg-amber-500/20 text-amber-300 ring-1 ring-inset ring-amber-500/40"
+            : "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-300"
         }`}
       >
-        {demo ? (
-          <FlaskConical className="h-3 w-3" />
-        ) : (
+        {isOnline ? (
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+        ) : (
+          <WifiOff className="h-3 w-3 text-amber-500" />
         )}
-        {demo ? "Demo" : "Online"}
+        {isOnline ? "Online" : "Offline"}
       </span>
+
       {pending > 0 && (
-        <span
+        <button
+          type="button"
+          onClick={() => flushOutbox && flushOutbox()}
+          title="Klik untuk kirim antrean transaksi offline ke Cloud"
           data-testid="sync-indicator"
-          className="inline-flex items-center gap-1 rounded-full bg-blue-500/20 px-2 py-0.5 text-[10px] font-bold text-blue-400"
+          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold transition-colors ${
+            isOnline
+              ? "bg-blue-500/20 text-blue-400 hover:bg-blue-500/30"
+              : "bg-amber-500 text-slate-950"
+          }`}
         >
-          <RefreshCw className="h-2.5 w-2.5 animate-spin" /> {pending}
-        </span>
+          {isOnline ? (
+            <RefreshCw className="h-2.5 w-2.5 animate-spin" />
+          ) : (
+            <CloudUpload className="h-2.5 w-2.5" />
+          )}
+          {pending} Antrean
+        </button>
       )}
     </div>
   );
 };
-
 export default function Layout({ children }) {
-  const { settings, refresh, loading } = useData();
+  const { settings, refresh, loading, online, pending, flushOutbox } = useData();
   const [open, setOpen] = useState(false);
   const [locked, setLocked] = useState(() => isCashierMode());
   const acc = getSavedLicense();
   const activeUsername = settings.username || acc?.username || "";
+  const isOnline = online !== false;
 
   useEffect(() => {
     const syncLock = () => setLocked(isCashierMode());
@@ -96,7 +115,6 @@ export default function Layout({ children }) {
 
   return (
     <div className="min-h-screen bg-slate-50 lg:flex">
-      {/* Sidebar Desktop (Laptop / PC) */}
       <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-slate-900 text-white border-r border-slate-800 px-4 py-5">
         <div className="rounded-2xl bg-slate-800/60 p-3.5 border border-slate-700/60">
           <div className="flex items-center gap-3">
@@ -112,7 +130,7 @@ export default function Layout({ children }) {
               >
                 {settings.namaToko}
               </p>
-              <ModeBadge demo={Boolean(settings.demo)} username={activeUsername} dark />
+              <ModeBadge username={activeUsername} dark />
             </div>
           </div>
         </div>
@@ -155,11 +173,14 @@ export default function Layout({ children }) {
 
           <button
             data-testid="sidebar-refresh-button"
-            onClick={() => refresh()}
+            onClick={() => {
+              if (pending > 0 && flushOutbox) flushOutbox();
+              refresh();
+            }}
             className="btn-press flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-300 hover:bg-slate-800 hover:text-white"
           >
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin text-blue-400" : ""}`} />
-            <span>Sinkronisasi Data</span>
+            <span>{pending > 0 ? `Sinkronkan (${pending})` : "Sinkronisasi Data"}</span>
           </button>
 
           <button
@@ -173,7 +194,6 @@ export default function Layout({ children }) {
         </div>
       </aside>
 
-      {/* Header Mobile (HP / Tablet) */}
       <header className="lg:hidden sticky top-0 z-30 flex items-center justify-between border-b border-slate-200/80 bg-white/90 px-4 py-2.5 backdrop-blur-md">
         <div className="flex items-center gap-2.5 min-w-0">
           <img
@@ -188,13 +208,16 @@ export default function Layout({ children }) {
             >
               {settings.namaToko}
             </p>
-            <ModeBadge demo={Boolean(settings.demo)} username={activeUsername} />
+            <ModeBadge username={activeUsername} />
           </div>
         </div>
         <div className="flex items-center gap-1">
           <button
             data-testid="header-refresh-button"
-            onClick={() => refresh()}
+            onClick={() => {
+              if (pending > 0 && flushOutbox) flushOutbox();
+              refresh();
+            }}
             className="btn-press grid h-10 w-10 place-items-center rounded-xl text-slate-600 hover:bg-slate-100"
             aria-label="Sinkronisasi data"
           >
@@ -211,12 +234,18 @@ export default function Layout({ children }) {
         </div>
       </header>
 
-      {/* Area Konten Utama */}
       <main className="flex-1 lg:ml-64 pb-24 lg:pb-6">
+        {!isOnline && (
+          <div className="bg-amber-500 px-4 py-2 text-center text-xs font-extrabold text-slate-950 shadow-2xs">
+            <span className="inline-flex items-center gap-1.5">
+              <WifiOff className="h-3.5 w-3.5" />
+              Mode Offline — Transaksi tetap disimpan di perangkat &amp; otomatis terkirim saat internet nyala.
+            </span>
+          </div>
+        )}
         {children}
       </main>
 
-      {/* Bottom Navigation Mobile */}
       <nav
         className={`lg:hidden fixed bottom-0 inset-x-0 z-40 grid ${
           locked ? "grid-cols-3" : "grid-cols-4"
