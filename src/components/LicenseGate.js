@@ -8,7 +8,6 @@ import {
   Copy,
   Check,
   Briefcase,
-  Download,
   MessageCircle,
   ShieldCheck,
   Eye,
@@ -31,20 +30,7 @@ import { fetchAll, postAction } from "../lib/api";
 import { loadSettings, saveSettings } from "../lib/settings";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
-
-const LINK_DOWNLOAD_ANDROID = [
-  "https://",
-  "drive.",
-  "google.com",
-  "/uc?export=download&id=1Isquyxol7iSOKRwFyUN2iwjryhenAQvt",
-].join("");
-
-const LINK_DOWNLOAD_WINDOWS = [
-  "https://",
-  "drive.",
-  "google.com",
-  "/uc?export=download&id=1EhotomaaYaThIRgvEaDn8p_G6A6qUrY2",
-].join("");
+import DownloadQrSection from "./DownloadQrSection";
 
 const WHATSAPP_ADMIN = "6282283416753";
 
@@ -54,7 +40,6 @@ const HIGHLIGHTS = [
   "Database Google Sheets otomatis & aman per toko",
   "Kelola stok, kasbon pelanggan & laba bersih real-time",
 ];
-
 export default function LicenseGate({ children }) {
   const [account, setAccount] = useState(() => getSavedLicense());
   const [mode, setMode] = useState("login");
@@ -188,7 +173,6 @@ export default function LicenseGate({ children }) {
       setLoading(false);
     }
   };
-
   const copyDevice = () => {
     navigator.clipboard?.writeText(deviceId);
     setCopied(true);
@@ -497,7 +481,7 @@ export default function LicenseGate({ children }) {
             </Button>
           </form>
 
-          <div className="mt-6 space-y-3 border-t border-slate-100 pt-4">
+          <div className="mt-6 space-y-4 border-t border-slate-100 pt-4">
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-2">
               <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
                 <Smartphone className="h-3.5 w-3.5 text-slate-400" />
@@ -517,32 +501,16 @@ export default function LicenseGate({ children }) {
               </button>
             </div>
 
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <a
-                href={LINK_DOWNLOAD_ANDROID}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50"
-              >
-                <Download className="h-3.5 w-3.5 text-blue-600" /> Android (.APK)
-              </a>
-              <a
-                href={LINK_DOWNLOAD_WINDOWS}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50"
-              >
-                <Download className="h-3.5 w-3.5 text-slate-700" /> Windows (.EXE)
-              </a>
-              <a
-                href={waHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#25D366] px-3 text-xs font-extrabold text-white shadow-xs transition-colors hover:bg-[#1fb857]"
-              >
-                <MessageCircle className="h-4 w-4" /> Beli Lisensi
-              </a>
-            </div>
+            <DownloadQrSection compact />
+
+            <a
+              href={waHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-press flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 text-xs font-extrabold text-white shadow-xs transition-colors hover:bg-[#1fb857]"
+            >
+              <MessageCircle className="h-4 w-4" /> Beli Lisensi / Tanya Admin via WhatsApp
+            </a>
           </div>
         </div>
       </div>
