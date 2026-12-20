@@ -5,14 +5,14 @@ export const LINK_DOWNLOAD_ANDROID = [
   "https://",
   "drive.",
   "google.com",
-  "/uc?export=download&id=1Isquyxol7iSOKRwFyUN2iwjryhenAQvt",
+  "/uc?export=download&id=1lilhGMe33kwZKQgiC9yKkObdLvumW0Vt",
 ].join("");
 
 export const LINK_DOWNLOAD_WINDOWS = [
   "https://",
   "drive.",
   "google.com",
-  "/uc?export=download&id=1EhotomaaYaThIRgvEaDn8p_G6A6qUrY2",
+  "/uc?export=download&id=1gW5awP_srk5CCTchvJo3SK7PO0x4efwg",
 ].join("");
 
 const primaryQrUrl = (targetUrl) =>
@@ -38,7 +38,7 @@ export default function DownloadQrSection({ compact = false }) {
     {
       id: "android",
       title: "Android (.APK)",
-      subtitle: "Scan kamera HP untuk unduh",
+      subtitle: "Scan kamera HP (Offline Ready)",
       url: LINK_DOWNLOAD_ANDROID,
       icon: Smartphone,
       accent: "text-blue-600",
@@ -46,7 +46,7 @@ export default function DownloadQrSection({ compact = false }) {
     {
       id: "windows",
       title: "Windows (.EXE)",
-      subtitle: "Scan atau klik unduh PC",
+      subtitle: "Scan / klik unduh (Offline Ready)",
       url: LINK_DOWNLOAD_WINDOWS,
       icon: Monitor,
       accent: "text-slate-700",
