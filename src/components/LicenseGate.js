@@ -11,7 +11,6 @@ import {
   Download,
   MessageCircle,
   ShieldCheck,
-  FlaskConical,
   Eye,
   EyeOff,
   CheckCircle2,
@@ -74,7 +73,7 @@ export default function LicenseGate({ children }) {
 
   useEffect(() => {
     const existing = getSavedLicense();
-    if (!existing || existing.demo || !existing.password || !navigator.onLine) return;
+    if (!existing || !existing.password || !navigator.onLine) return;
     loginStoreAccount({ username: existing.username, password: existing.password })
       .then((fresh) => {
         setAccount(fresh);
@@ -102,7 +101,6 @@ export default function LicenseGate({ children }) {
         }
       });
   }, []);
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErr("");
@@ -201,7 +199,7 @@ export default function LicenseGate({ children }) {
   if (account) return children;
 
   const waHref = `${["https://", "wa.me/"].join("")}${WHATSAPP_ADMIN}?text=${encodeURIComponent(
-    `Halo Admin KasirKu Pro, saya ingin membeli Product Key lisensi aplikasi kasir. ID Perangkat saya: ${deviceId}`
+    `Halo Admin KasirKu Pro, saya ingin membeli Product Key / Trial aplikasi kasir. ID Perangkat saya: ${deviceId}`
   )}`;
 
   return (
@@ -253,7 +251,7 @@ export default function LicenseGate({ children }) {
               <MessageCircle className="h-4 w-4" /> Minta Kode Trial / Lisensi
             </a>
           </div>
-
+        </div>
         <div className="bg-white p-6 sm:p-8 lg:col-span-7 lg:p-10">
           <div>
             <h1 className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
@@ -477,7 +475,6 @@ export default function LicenseGate({ children }) {
                 {err}
               </div>
             )}
-
             <Button
               type="submit"
               disabled={loading}
