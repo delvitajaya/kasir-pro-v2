@@ -1,0 +1,68 @@
+name: Build Android APK (Offline Bundle)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ambil Kode KasirKu Pro
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Terima Lisensi Android SDK
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+
+      - name: Build Aplikasi Web React
+        run: |
+          yarn install
+          yarn build
+
+      - name: Bungkus Folder Build ke Capacitor Android
+        run: |
+          pip install pillow
+          mkdir mobile-app
+          cp -r build mobile-app/www
+          cd mobile-app
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npx cap init "KasirKu Pro" "com.kasirku.pro" --web-dir=www
+          npx cap add android
+          python3 -c '
+          from PIL import Image
+          img = Image.open("../public/icon-kasir.png").convert("RGBA")
+          sizes = {"mipmap-mdpi": 48, "mipmap-hdpi": 72, "mipmap-xhdpi": 96, "mipmap-xxhdpi": 144, "mipmap-xxxhdpi": 192}
+          for folder, size in sizes.items():
+            resized = img.resize((size, size), Image.Resampling.LANCZOS)
+            resized.save(f"android/app/src/main/res/{folder}/ic_launcher.png")
+            resized.save(f"android/app/src/main/res/{folder}/ic_launcher_round.png")
+            resized.save(f"android/app/src/main/res/{folder}/ic_launcher_foreground.png")
+          '
+
+      - name: Rakitan Signed Release APK
+        run: |
+          cd mobile-app/android
+          keytool -genkey -v -keystore kasirku-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias kasirku -storepass kasirku2026 -keypass kasirku2026 -dname "CN=KasirKu Pro, OU=POS, O=KasirKu, L=Padang, S=Sumatera Barat, C=ID"
+          chmod +x gradlew
+          ./gradlew assembleRelease
+          BUILD_TOOLS=$(find $ANDROID_HOME/build-tools -maxdepth 1 | sort -V | tail -n 1)
+          $BUILD_TOOLS/zipalign -v -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-release-aligned.apk
+          $BUILD_TOOLS/apksigner sign --ks kasirku-release.jks --ks-pass pass:kasirku2026 --key-pass pass:kasirku2026 --out ../KasirKu-Pro-Offline.apk app-release-aligned.apk
+
+      - name: Upload Hasil Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: KasirKu-Pro-Android-Offline-APK
+          path: mobile-app/KasirKu-Pro-Offline.apk
