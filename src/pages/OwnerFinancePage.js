@@ -19,7 +19,13 @@ import { isCashierMode } from "../lib/ownerLock";
 import { rupiah, tanggalID } from "../lib/format";
 import { errMsg } from "../lib/api";
 import { Button } from "../components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "../components/ui/dialog";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 
@@ -31,7 +37,12 @@ const SAVINGS_POTS = [
   "Zakat & Sedekah",
   "Tabungan Ekspansi",
 ];
-const INCOME_CATS = ["Modal Tambahan Owner", "Pendapatan Jasa / Servis", "Bonus Supplier", "Pemasukan Lainnya"];
+const INCOME_CATS = [
+  "Modal Tambahan Owner",
+  "Pendapatan Jasa / Servis",
+  "Bonus Supplier",
+  "Pemasukan Lainnya",
+];
 const EXPENSE_CATS = [
   "Belanja Stok Grosir",
   "Gaji Karyawan",
@@ -41,7 +52,20 @@ const EXPENSE_CATS = [
   "Makan & Operasional Harian",
   "Biaya Lain-lain",
 ];
-const MONTHS_ID = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+const MONTHS_ID = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "Mei",
+  "Jun",
+  "Jul",
+  "Agu",
+  "Sep",
+  "Okt",
+  "Nov",
+  "Des",
+];
 
 const toNum = (v) => Number(String(v).replace(/\D/g, "")) || 0;
 const todayISO = () => new Date().toISOString().slice(0, 10);
@@ -184,12 +208,19 @@ export default function OwnerFinancePage() {
 
     return rows.sort((a, b) => b.tanggal.localeCompare(a.tanggal));
   }, [penjualan, kasbon, pembelian, keuangan]);
-
   const { walletStats, potStats, totalSavings, annualRows, years } = useMemo(() => {
-    const wMap = new Map(STORE_WALLETS.map((w) => [w, { dompet: w, masuk: 0, keluar: 0, saldo: 0 }]));
+    const wMap = new Map(
+      STORE_WALLETS.map((w) => [w, { dompet: w, masuk: 0, keluar: 0, saldo: 0 }])
+    );
     const pMap = new Map(SAVINGS_POTS.map((p) => [p, 0]));
     const yearSet = new Set([new Date().getFullYear()]);
-    const matrix = MONTHS_ID.map((bulan) => ({ bulan, masuk: 0, biaya: 0, tabungan: 0, bersih: 0 }));
+    const matrix = MONTHS_ID.map((bulan) => ({
+      bulan,
+      masuk: 0,
+      biaya: 0,
+      tabungan: 0,
+      bersih: 0,
+    }));
 
     ledger.forEach((r) => {
       const y = parseInt(r.tanggal.slice(0, 4), 10);
@@ -199,17 +230,29 @@ export default function OwnerFinancePage() {
 
       if (r.jenis === "Income") {
         const w = wMap.get(r.dompet);
-        if (w) { w.masuk += r.nominal; w.saldo += r.nominal; }
+        if (w) {
+          w.masuk += r.nominal;
+          w.saldo += r.nominal;
+        }
         if (isSelectedYear && mIdx >= 0 && mIdx < 12) matrix[mIdx].masuk += r.nominal;
       } else if (r.jenis === "Expenses") {
         const w = wMap.get(r.dompet);
-        if (w) { w.keluar += r.nominal; w.saldo -= r.nominal; }
+        if (w) {
+          w.keluar += r.nominal;
+          w.saldo -= r.nominal;
+        }
         if (isSelectedYear && mIdx >= 0 && mIdx < 12) matrix[mIdx].biaya += r.nominal;
       } else if (r.jenis === "Transfer") {
         const from = wMap.get(r.dompet);
         const to = wMap.get(r.dompetTujuan);
-        if (from) { from.keluar += r.nominal; from.saldo -= r.nominal; }
-        if (to) { to.masuk += r.nominal; to.saldo += r.nominal; }
+        if (from) {
+          from.keluar += r.nominal;
+          from.saldo -= r.nominal;
+        }
+        if (to) {
+          to.masuk += r.nominal;
+          to.saldo += r.nominal;
+        }
       } else if (r.jenis === "Savings") {
         const w = wMap.get(r.dompet);
         if (w) {
@@ -292,7 +335,9 @@ export default function OwnerFinancePage() {
     e.preventDefault();
     const curPot = potStats.find((p) => p.nama === withdrawForm.pot)?.total || 0;
     if (withdrawForm.nominal <= 0) return toast.error("Masukkan nominal penarikan");
-    if (withdrawForm.nominal > curPot) return toast.error(`Saldo ${withdrawForm.pot} tidak mencukupi`);
+    if (withdrawForm.nominal > curPot) {
+      return toast.error(`Saldo ${withdrawForm.pot} tidak mencukupi`);
+    }
     setSaving(true);
     try {
       const payload = {
@@ -341,26 +386,40 @@ export default function OwnerFinancePage() {
     a.click();
     URL.revokeObjectURL(url);
   };
-
   return (
-    <div className="space-y-6 px-4 pt-4 pb-28 lg:px-8 lg:py-8">
+    <div className="mx-auto max-w-5xl space-y-6 px-4 pt-4 pb-28 lg:px-7 lg:py-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-700">Khusus Owner</p>
-          <h1 className="text-2xl font-extrabold tracking-tight sm:text-4xl">Keuangan &amp; Arus Kas Toko</h1>
+          <p className="text-xs font-bold uppercase tracking-widest text-blue-600">
+            Dashboard Keuangan Owner
+          </p>
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+            Keuangan &amp; Arus Kas Toko
+          </h1>
           <p className="mt-1 text-xs text-slate-500">
             Terintegrasi otomatis dengan penjualan kasir, pelunasan kasbon, dan belanja stok grosir.
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => openModalWithType("Expenses")} className="h-10 bg-rose-600 text-xs font-extrabold text-white hover:bg-rose-700">
+          <Button
+            onClick={() => openModalWithType("Expenses")}
+            className="btn-press h-10 rounded-xl bg-rose-600 text-xs font-extrabold text-white shadow-2xs hover:bg-rose-700"
+          >
             <Plus className="mr-1.5 h-4 w-4" /> Catat Biaya / Gaji
           </Button>
-          <Button onClick={() => openModalWithType("Transfer")} variant="outline" className="h-10 border-violet-300 bg-violet-50 text-xs font-extrabold text-violet-900 hover:bg-violet-100">
-            <ArrowLeftRight className="mr-1.5 h-4 w-4" /> Setor / Pindah Saldo
+          <Button
+            onClick={() => openModalWithType("Transfer")}
+            variant="outline"
+            className="btn-press h-10 rounded-xl border-slate-200 bg-white text-xs font-extrabold text-slate-700 hover:bg-slate-50"
+          >
+            <ArrowLeftRight className="mr-1.5 h-4 w-4 text-blue-600" /> Pindah Saldo
           </Button>
-          <Button onClick={() => openModalWithType("Savings")} variant="outline" className="h-10 border-blue-300 bg-blue-50 text-xs font-extrabold text-blue-900 hover:bg-blue-100">
+          <Button
+            onClick={() => openModalWithType("Savings")}
+            variant="outline"
+            className="btn-press h-10 rounded-xl border-blue-200 bg-blue-50/70 text-xs font-extrabold text-blue-700 hover:bg-blue-100"
+          >
             <PiggyBank className="mr-1.5 h-4 w-4" /> Sisihkan Tabungan
           </Button>
         </div>
@@ -368,34 +427,48 @@ export default function OwnerFinancePage() {
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {walletStats.map((w) => (
-          <div key={w.dompet} className="rounded-2xl border border-pink-200/80 bg-white p-4 shadow-2xs">
+          <div key={w.dompet} className="card-modern p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">{w.dompet}</span>
-              {w.dompet === "Laci Tunai" ? (
-                <Wallet className="h-4 w-4 text-emerald-600" />
-              ) : (
-                <Landmark className="h-4 w-4 text-blue-600" />
-              )}
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                {w.dompet}
+              </span>
+              <div className="grid h-8 w-8 place-items-center rounded-xl bg-blue-50 text-blue-600">
+                {w.dompet === "Laci Tunai" ? (
+                  <Wallet className="h-4 w-4" />
+                ) : (
+                  <Landmark className="h-4 w-4" />
+                )}
+              </div>
             </div>
-            <p className={`mt-1.5 font-mono text-2xl font-extrabold ${w.saldo >= 0 ? "text-slate-900" : "text-rose-600"}`}>
+            <p
+              className={`mt-2 font-mono-code text-2xl font-extrabold ${
+                w.saldo >= 0 ? "text-slate-900" : "text-rose-600"
+              }`}
+            >
               {rupiah(w.saldo)}
             </p>
-            <div className="mt-2 flex justify-between border-t pt-2 text-[11px] font-semibold text-slate-500">
-              <span className="text-emerald-700">Masuk: {rupiah(w.masuk)}</span>
+            <div className="mt-3 flex justify-between border-t border-slate-100 pt-2.5 text-[11px] font-semibold">
+              <span className="text-emerald-600">Masuk: {rupiah(w.masuk)}</span>
               <span className="text-rose-600">Keluar: {rupiah(w.keluar)}</span>
             </div>
           </div>
         ))}
       </div>
 
-      <div className="rounded-2xl border border-blue-200 bg-white p-4 shadow-2xs sm:p-5">
+      <div className="card-modern p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="flex items-center gap-2">
-              <PiggyBank className="h-5 w-5 text-blue-600" />
-              <h2 className="text-base font-extrabold text-slate-900">Kantong Tabungan &amp; Laba Ditahan Owner</h2>
+              <div className="grid h-8 w-8 place-items-center rounded-xl bg-blue-50 text-blue-600">
+                <PiggyBank className="h-4 w-4" />
+              </div>
+              <h2 className="text-base font-extrabold text-slate-900">
+                Kantong Tabungan &amp; Laba Ditahan Owner
+              </h2>
             </div>
-            <p className="mt-1 font-mono text-2xl font-extrabold text-blue-700">{rupiah(totalSavings)}</p>
+            <p className="mt-1.5 font-mono-code text-2xl font-extrabold text-blue-700">
+              {rupiah(totalSavings)}
+            </p>
           </div>
           {totalSavings > 0 && (
             <Button
@@ -403,10 +476,16 @@ export default function OwnerFinancePage() {
               variant="outline"
               onClick={() => {
                 const firstFilled = potStats.find((p) => p.total > 0)?.nama || SAVINGS_POTS[0];
-                setWithdrawForm({ tanggal: todayISO(), pot: firstFilled, dompetTujuan: "Laci Tunai", nominal: 0, catatan: "" });
+                setWithdrawForm({
+                  tanggal: todayISO(),
+                  pot: firstFilled,
+                  dompetTujuan: "Laci Tunai",
+                  nominal: 0,
+                  catatan: "",
+                });
                 setOpenWithdraw(true);
               }}
-              className="h-9 border-blue-300 bg-blue-50 text-xs font-extrabold text-blue-800 hover:bg-blue-100"
+              className="btn-press h-9 rounded-xl border-blue-200 bg-blue-50 text-xs font-extrabold text-blue-700 hover:bg-blue-100"
             >
               <ArrowDownToLine className="mr-1.5 h-3.5 w-3.5" /> Tarik Tabungan
             </Button>
@@ -415,31 +494,48 @@ export default function OwnerFinancePage() {
 
         <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
           {potStats.map((p) => (
-            <div key={p.nama} className="rounded-xl border border-slate-200 bg-slate-50/80 p-3">
+            <div
+              key={p.nama}
+              className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3"
+            >
               <p className="truncate text-xs font-bold text-slate-600">{p.nama}</p>
-              <p className="mt-1 font-mono text-sm font-extrabold text-slate-900">{rupiah(Math.max(0, p.total))}</p>
+              <p className="mt-1 font-mono-code text-sm font-extrabold text-slate-900">
+                {rupiah(Math.max(0, p.total))}
+              </p>
             </div>
           ))}
         </div>
       </div>
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
+
+      <div className="card-modern p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-extrabold text-slate-900">Matriks Laporan Keuangan Tahunan ({selectedYear})</h2>
-            <p className="text-xs text-slate-500">Rekap arus kas bersih per bulan sepanjang tahun.</p>
+            <h2 className="text-base font-extrabold text-slate-900">
+              Matriks Laporan Keuangan Tahunan ({selectedYear})
+            </h2>
+            <p className="text-xs text-slate-500">
+              Rekap arus kas bersih per bulan sepanjang tahun.
+            </p>
           </div>
           <div className="flex items-center gap-2">
             <select
               value={selectedYear}
               onChange={(e) => setSelectedYear(Number(e.target.value))}
-              className="h-9 rounded-xl border bg-white px-3 text-xs font-extrabold text-slate-800"
+              className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-extrabold text-slate-800 focus:border-blue-600 focus:outline-none"
             >
               {years.map((y) => (
-                <option key={y} value={y}>{y}</option>
+                <option key={y} value={y}>
+                  {y}
+                </option>
               ))}
             </select>
-            <Button type="button" variant="outline" onClick={exportCSV} className="h-9 text-xs font-bold">
-              <Download className="mr-1.5 h-3.5 w-3.5" /> Export CSV
+            <Button
+              type="button"
+              variant="outline"
+              onClick={exportCSV}
+              className="btn-press h-9 rounded-xl border-slate-200 text-xs font-bold"
+            >
+              <Download className="mr-1.5 h-3.5 w-3.5 text-blue-600" /> Export CSV
             </Button>
           </div>
         </div>
@@ -447,7 +543,7 @@ export default function OwnerFinancePage() {
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b bg-slate-50 text-[11px] font-extrabold uppercase text-slate-600">
+              <tr className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-extrabold uppercase text-slate-500">
                 <th className="px-3 py-2.5">Bulan</th>
                 <th className="px-3 py-2.5 text-right">Omzet &amp; Masuk</th>
                 <th className="px-3 py-2.5 text-right">Grosir &amp; Biaya</th>
@@ -455,14 +551,26 @@ export default function OwnerFinancePage() {
                 <th className="px-3 py-2.5 text-right">Sisa Arus Kas</th>
               </tr>
             </thead>
-            <tbody className="divide-y">
+            <tbody className="divide-y divide-slate-100">
               {annualRows.map((r) => (
                 <tr key={r.bulan} className="hover:bg-slate-50/70">
-                  <td className="px-3 py-2 font-bold text-slate-800">{r.bulan} {selectedYear}</td>
-                  <td className="px-3 py-2 text-right font-mono font-semibold text-emerald-700">{rupiah(r.masuk)}</td>
-                  <td className="px-3 py-2 text-right font-mono font-semibold text-rose-600">{rupiah(r.biaya)}</td>
-                  <td className="px-3 py-2 text-right font-mono font-semibold text-blue-700">{rupiah(r.tabungan)}</td>
-                  <td className={`px-3 py-2 text-right font-mono font-extrabold ${r.bersih >= 0 ? "text-slate-900" : "text-rose-700"}`}>
+                  <td className="px-3 py-2.5 font-bold text-slate-800">
+                    {r.bulan} {selectedYear}
+                  </td>
+                  <td className="px-3 py-2.5 text-right font-mono-code font-semibold text-emerald-600">
+                    {rupiah(r.masuk)}
+                  </td>
+                  <td className="px-3 py-2.5 text-right font-mono-code font-semibold text-rose-600">
+                    {rupiah(r.biaya)}
+                  </td>
+                  <td className="px-3 py-2.5 text-right font-mono-code font-semibold text-blue-600">
+                    {rupiah(r.tabungan)}
+                  </td>
+                  <td
+                    className={`px-3 py-2.5 text-right font-mono-code font-extrabold ${
+                      r.bersih >= 0 ? "text-slate-900" : "text-rose-700"
+                    }`}
+                  >
                     {rupiah(r.bersih)}
                   </td>
                 </tr>
@@ -472,15 +580,20 @@ export default function OwnerFinancePage() {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
+      <div className="card-modern p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-extrabold text-slate-900">Riwayat Arus Kas Terbaru</h2>
-          <Button size="sm" variant="outline" onClick={() => openModalWithType("Income")} className="h-8 text-xs font-bold">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => openModalWithType("Income")}
+            className="btn-press h-8 rounded-lg border-blue-200 bg-blue-50/60 text-xs font-bold text-blue-700 hover:bg-blue-100"
+          >
             + Pemasukan Lain
           </Button>
         </div>
 
-        <div className="mt-3 divide-y">
+        <div className="mt-3 divide-y divide-slate-100">
           {ledger.slice(0, 25).map((r) => (
             <div key={r.id} className="flex items-center justify-between gap-2 py-2.5 text-xs">
               <div className="min-w-0">
@@ -496,13 +609,13 @@ export default function OwnerFinancePage() {
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <span
-                  className={`font-mono font-extrabold ${
+                  className={`font-mono-code font-extrabold ${
                     r.jenis === "Income"
-                      ? "text-emerald-700"
+                      ? "text-emerald-600"
                       : r.jenis === "Transfer"
-                      ? "text-violet-700"
+                      ? "text-slate-700"
                       : r.jenis === "Savings"
-                      ? "text-blue-700"
+                      ? "text-blue-600"
                       : "text-rose-600"
                   }`}
                 >
@@ -514,7 +627,7 @@ export default function OwnerFinancePage() {
                     type="button"
                     onClick={() => handleDeleteManual(r.id)}
                     title="Hapus catatan"
-                    className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                    className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -529,11 +642,12 @@ export default function OwnerFinancePage() {
           )}
         </div>
       </div>
+
       <Dialog open={openAdd} onOpenChange={setOpenAdd}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="rounded-3xl sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="font-extrabold">Catat Transaksi Keuangan Owner</DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="text-xs">
               Catat pengeluaran operasional, pemasukan tambahan, transfer antar dompet, atau tabungan owner.
             </DialogDescription>
           </DialogHeader>
@@ -563,8 +677,10 @@ export default function OwnerFinancePage() {
                           : EXPENSE_CATS[0],
                     })
                   }
-                  className={`flex h-11 flex-col items-center justify-center rounded-xl border text-[11px] font-extrabold ${
-                    form.jenis === t.id ? "border-slate-900 bg-slate-900 text-white" : "bg-white text-slate-600"
+                  className={`btn-press flex h-12 flex-col items-center justify-center gap-0.5 rounded-xl border text-[11px] font-extrabold transition-all ${
+                    form.jenis === t.id
+                      ? "border-blue-600 bg-blue-600 text-white shadow-2xs"
+                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                   }`}
                 >
                   <t.icon className="h-3.5 w-3.5" />
@@ -575,11 +691,13 @@ export default function OwnerFinancePage() {
 
             {form.jenis !== "Transfer" && (
               <div className="space-y-1">
-                <Label className="text-xs font-bold">{form.jenis === "Savings" ? "Pos Tabungan Tujuan" : "Kategori"}</Label>
+                <Label className="text-xs font-bold">
+                  {form.jenis === "Savings" ? "Pos Tabungan Tujuan" : "Kategori"}
+                </Label>
                 <select
                   value={form.kategori}
                   onChange={(e) => setForm({ ...form, kategori: e.target.value })}
-                  className="h-10 w-full rounded-xl border bg-white px-3 text-sm font-semibold"
+                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold focus:border-blue-600 focus:outline-none"
                 >
                   {(form.jenis === "Income"
                     ? INCOME_CATS
@@ -587,7 +705,9 @@ export default function OwnerFinancePage() {
                     ? SAVINGS_POTS
                     : EXPENSE_CATS
                   ).map((c) => (
-                    <option key={c} value={c}>{c}</option>
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
                   ))}
                 </select>
               </div>
@@ -607,10 +727,12 @@ export default function OwnerFinancePage() {
                 <select
                   value={form.dompet}
                   onChange={(e) => setForm({ ...form, dompet: e.target.value })}
-                  className="h-10 w-full rounded-xl border bg-white px-3 text-sm font-semibold"
+                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold focus:border-blue-600 focus:outline-none"
                 >
                   {STORE_WALLETS.map((w) => (
-                    <option key={w} value={w}>{w}</option>
+                    <option key={w} value={w}>
+                      {w}
+                    </option>
                   ))}
                 </select>
               </div>
@@ -621,10 +743,12 @@ export default function OwnerFinancePage() {
                   <select
                     value={form.dompetTujuan}
                     onChange={(e) => setForm({ ...form, dompetTujuan: e.target.value })}
-                    className="h-10 w-full rounded-xl border bg-white px-3 text-sm font-semibold"
+                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold focus:border-blue-600 focus:outline-none"
                   >
                     {STORE_WALLETS.map((w) => (
-                      <option key={w} value={w}>{w}</option>
+                      <option key={w} value={w}>
+                        {w}
+                      </option>
                     ))}
                   </select>
                 </div>
@@ -648,7 +772,7 @@ export default function OwnerFinancePage() {
                 placeholder="0"
                 value={form.nominal ? form.nominal.toLocaleString("id-ID") : ""}
                 onChange={(e) => handleMoneyChange(e, (num) => setForm({ ...form, nominal: num }))}
-                className="h-11 font-mono text-base font-extrabold"
+                className="h-11 font-mono-code text-base font-extrabold"
                 required
               />
             </div>
@@ -663,19 +787,22 @@ export default function OwnerFinancePage() {
               />
             </div>
 
-            <Button type="submit" disabled={saving} className="h-11 w-full bg-emerald-600 font-extrabold text-white hover:bg-emerald-700">
+            <Button
+              type="submit"
+              disabled={saving}
+              className="btn-press h-11 w-full rounded-xl bg-blue-600 font-extrabold text-white hover:bg-blue-700"
+            >
               {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               Simpan Catatan Keuangan
             </Button>
           </form>
         </DialogContent>
       </Dialog>
-
       <Dialog open={openWithdraw} onOpenChange={setOpenWithdraw}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="rounded-3xl sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="font-extrabold">Tarik Dana Tabungan Owner</DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="text-xs">
               Dana yang ditarik akan mengurangi kantong tabungan dan menambah kembali saldo dompet operasional.
             </DialogDescription>
           </DialogHeader>
@@ -686,7 +813,7 @@ export default function OwnerFinancePage() {
               <select
                 value={withdrawForm.pot}
                 onChange={(e) => setWithdrawForm({ ...withdrawForm, pot: e.target.value })}
-                className="h-10 w-full rounded-xl border bg-white px-3 text-sm font-semibold"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold focus:border-blue-600 focus:outline-none"
               >
                 {potStats.map((p) => (
                   <option key={p.nama} value={p.nama}>
@@ -701,11 +828,15 @@ export default function OwnerFinancePage() {
                 <Label className="text-xs font-bold">Masuk ke Dompet</Label>
                 <select
                   value={withdrawForm.dompetTujuan}
-                  onChange={(e) => setWithdrawForm({ ...withdrawForm, dompetTujuan: e.target.value })}
-                  className="h-10 w-full rounded-xl border bg-white px-3 text-sm font-semibold"
+                  onChange={(e) =>
+                    setWithdrawForm({ ...withdrawForm, dompetTujuan: e.target.value })
+                  }
+                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold focus:border-blue-600 focus:outline-none"
                 >
                   {STORE_WALLETS.map((w) => (
-                    <option key={w} value={w}>{w}</option>
+                    <option key={w} value={w}>
+                      {w}
+                    </option>
                   ))}
                 </select>
               </div>
@@ -726,8 +857,10 @@ export default function OwnerFinancePage() {
                 inputMode="numeric"
                 placeholder="0"
                 value={withdrawForm.nominal ? withdrawForm.nominal.toLocaleString("id-ID") : ""}
-                onChange={(e) => handleMoneyChange(e, (num) => setWithdrawForm({ ...withdrawForm, nominal: num }))}
-                className="h-11 font-mono text-base font-extrabold"
+                onChange={(e) =>
+                  handleMoneyChange(e, (num) => setWithdrawForm({ ...withdrawForm, nominal: num }))
+                }
+                className="h-11 font-mono-code text-base font-extrabold"
                 required
               />
             </div>
@@ -742,7 +875,11 @@ export default function OwnerFinancePage() {
               />
             </div>
 
-            <Button type="submit" disabled={saving} className="h-11 w-full bg-blue-600 font-extrabold text-white hover:bg-blue-700">
+            <Button
+              type="submit"
+              disabled={saving}
+              className="btn-press h-11 w-full rounded-xl bg-blue-600 font-extrabold text-white hover:bg-blue-700"
+            >
               {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               Konfirmasi Tarik Tabungan
             </Button>
