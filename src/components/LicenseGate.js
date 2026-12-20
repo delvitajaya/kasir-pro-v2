@@ -20,7 +20,6 @@ import {
 import { toast } from "sonner";
 import {
   clearSavedLicense,
-  enterDemoMode,
   getDeviceId,
   getSavedLicense,
   loginStoreAccount,
