@@ -245,6 +245,9 @@ export default function ReceiptModal({ sale, open, onOpenChange, onNew, onClose 
       } else if (key === "w") {
         e.preventDefault();
         actionRef.current.triggerWhatsappFlow(false);
+        } else if (key === "s") {
+        e.preventDefault();
+        actionRef.current.triggerWhatsappFlow(true);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -370,7 +373,7 @@ export default function ReceiptModal({ sale, open, onOpenChange, onNew, onClose 
               className="btn-press h-11 rounded-xl border-emerald-300 bg-emerald-50/70 text-xs font-extrabold text-emerald-800 hover:bg-emerald-100"
               onClick={() => triggerWhatsappFlow(true)}
             >
-              <FileDown className="mr-1.5 h-4 w-4 text-emerald-700" /> WA + Unduh PDF
+              <FileDown className="mr-1.5 h-4 w-4 text-emerald-700" /> WA + Unduh PDF (S)
             </Button>
           </div>
 
