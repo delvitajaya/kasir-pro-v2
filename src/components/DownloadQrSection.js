@@ -16,12 +16,20 @@ export const LINK_DOWNLOAD_WINDOWS = [
 ].join("");
 
 const primaryQrUrl = (targetUrl) =>
-  `https://qrserver.com{encodeURIComponent(
-    targetUrl
-  )}`;
+  [
+    "https://",
+    "https://qrserver.com",
+    "/v1/create-qr-code/?size=300x300&margin=8&data=",
+    encodeURIComponent(targetUrl),
+  ].join("");
 
 const backupQrUrl = (targetUrl) =>
-  `https://quickchart.io{encodeURIComponent(targetUrl)}`;
+  [
+    "https://",
+    "quickchart.io",
+    "/qr?size=300&margin=2&text=",
+    encodeURIComponent(targetUrl),
+  ].join("");
 
 export default function DownloadQrSection({ compact = false }) {
   const [zoomItem, setZoomItem] = useState(null);
