@@ -1,29 +1,23 @@
 <!doctype html>
 <html lang="id">
-    <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content="#0F172A" />
-        <meta name="description" content="Kasirnya Cila — Aplikasi Kasir, Stok & Keuangan Toko" />
-        <link rel="icon" type="image/png" href="/icon-kasir.png" />
-        <link rel="apple-touch-icon" href="/icon-kasir.png" />
-        <link rel="manifest" href="/manifest.json" />
-        <title>Kasirnya Cila</title>
-    </head>
-    <body>
-        <noscript>You need to enable JavaScript to run this app.</noscript>
-        <div id="root"></div>
-        <script>
-          (function () {
-            var s = document.createElement("script");
-            s.src = ["https://", "accounts.", "google.com", "/gsi/client"].join("");
-            s.async = true;
-            s.defer = true;
-            document.head.appendChild(s);
-            if ("serviceWorker" in navigator) {
-              navigator.serviceWorker.register("/sw.js").catch(function () {});
-            }
-          })();
-        </script>
-    </body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <meta name="theme-color" content="#0f172a" />
+    <meta name="description" content="Sistem Kasir & Manajemen Toko Modern" />
+    <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
+    <link rel="icon" href="%PUBLIC_URL%/icon-kasir.png" />
+    <link rel="apple-touch-icon" href="%PUBLIC_URL%/icon-kasir.png" />
+    <link rel="preconnect" href="https://googleapis.com" />
+    <link rel="preconnect" href="https://gstatic.com" crossorigin />
+    <link
+      href="https://googleapis.com"
+      rel="stylesheet"
+    />
+    <title>KasirPro POS — Sistem Kasir & Keuangan Toko</title>
+  </head>
+  <body class="bg-slate-50 text-slate-900 antialiased selection:bg-indigo-600 selection:text-white">
+    <noscript>Aktifkan JavaScript untuk menjalankan aplikasi kasir ini.</noscript>
+    <div id="root"></div>
+  </body>
 </html>
