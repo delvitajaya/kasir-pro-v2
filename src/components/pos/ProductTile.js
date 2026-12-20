@@ -26,10 +26,15 @@ export default function ProductTile({ p, inCart, onAdd, mode = "Umum" }) {
   return (
     <button
       type="button"
+      tabIndex={-1}
+      onMouseDown={(e) => e.preventDefault()}
       data-testid={`pos-product-${p.barcode}`}
-      onClick={() => onAdd(p)}
+      onClick={(e) => {
+        e.currentTarget.blur();
+        onAdd(p);
+      }}
       disabled={p.stok <= 0}
-      className={`btn-press group relative flex flex-col justify-between rounded-2xl border bg-white p-3.5 text-left transition-all hover:-translate-y-0.5 hover:border-blue-400 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50 ${
+      className={`btn-press group relative flex flex-col justify-between rounded-2xl border bg-white p-3.5 text-left transition-all hover:-translate-y-0.5 hover:border-blue-400 hover:shadow-md focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
         inCart
           ? "border-blue-600 bg-blue-50/30 ring-2 ring-blue-600/15"
           : "border-slate-200/90 shadow-2xs"
@@ -65,7 +70,7 @@ export default function ProductTile({ p, inCart, onAdd, mode = "Umum" }) {
         )}
       </div>
 
-      <div className="mt-3 flex items-end justify-between gap-1.5 pt-2 border-t border-slate-100">
+      <div className="mt-3 flex items-end justify-between gap-1.5 border-t border-slate-100 pt-2">
         <span
           data-testid={`pos-product-price-${p.barcode}`}
           className={`font-mono-code text-sm font-extrabold ${
