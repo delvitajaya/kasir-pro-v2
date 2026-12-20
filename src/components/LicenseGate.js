@@ -103,11 +103,6 @@ export default function LicenseGate({ children }) {
       });
   }, []);
 
-  const handleEnterDemo = () => {
-    const demoAcc = enterDemoMode();
-    setAccount(demoAcc);
-    toast.success("Masuk ke Mode Demo KasirKu Pro! Silakan coba semua fitur.");
-  };
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErr("");
