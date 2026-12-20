@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { toast } from "sonner";
 import { Banknote, QrCode, Landmark, NotebookPen, Loader2, Maximize2, X } from "lucide-react";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
@@ -47,14 +48,30 @@ const handleMoneyChange = (e, onNum) => {
   });
 };
 
-const Tunai = ({ total, pay, setPay }) => {
+const Tunai = ({ total, pay, setPay, onEnterSubmit }) => {
   const kembali = pay.uang - total;
   const cukup = kembali >= 0;
+
+  const handleCashKeyDown = (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (!pay.uang || pay.uang <= 0) {
+        toast.warning("Masukkan nominal uang yang diterima terlebih dahulu!");
+        return;
+      }
+      if (pay.uang < total) {
+        toast.error("Nominal uang diterima masih kurang dari total tagihan!");
+        return;
+      }
+      if (onEnterSubmit) onEnterSubmit();
+    }
+  };
+
   return (
     <div className="space-y-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3">
       <div className="flex items-center justify-between">
         <Label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-          Uang Diterima
+          Uang Diterima (Wajib Input · Enter = Bayar)
         </Label>
         {pay.uang > 0 && (
           <button
@@ -71,8 +88,9 @@ const Tunai = ({ total, pay, setPay }) => {
         inputMode="numeric"
         className="h-12 bg-white font-mono-code text-lg font-extrabold text-slate-900"
         value={pay.uang ? pay.uang.toLocaleString("id-ID") : ""}
-        placeholder="0"
+        placeholder="Ketik nominal uang diterima..."
         onChange={(e) => handleMoneyChange(e, (num) => setPay({ ...pay, uang: num }))}
+        onKeyDown={handleCashKeyDown}
       />
       <div className="grid grid-cols-5 gap-1.5">
         <button
@@ -189,7 +207,7 @@ const QrisBox = ({ total, settings }) => {
   );
 };
 
-const PhoneInput = ({ testid, className, pay, setPay, known }) => {
+const PhoneInput = ({ testid, className, pay, setPay, known, onEnterSubmit }) => {
   const onChange = (e) => {
     const hp = e.target.value;
     const nama = known[phoneKey(hp)];
@@ -205,6 +223,12 @@ const PhoneInput = ({ testid, className, pay, setPay, known }) => {
         placeholder="No HP/WA (opsional)"
         value={pay.hp}
         onChange={onChange}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && onEnterSubmit) {
+            e.preventDefault();
+            onEnterSubmit();
+          }
+        }}
       />
       {match && (
         <p
@@ -218,7 +242,7 @@ const PhoneInput = ({ testid, className, pay, setPay, known }) => {
   );
 };
 
-const Kasbon = ({ total, pay, setPay, known }) => (
+const Kasbon = ({ total, pay, setPay, known, onEnterSubmit }) => (
   <div className="space-y-2.5 rounded-2xl border border-amber-200 bg-amber-50/60 p-3">
     <Input
       data-testid="kasbon-name-input"
@@ -242,8 +266,14 @@ const Kasbon = ({ total, pay, setPay, known }) => (
         inputMode="numeric"
         className="h-10 w-40 bg-white text-right font-mono-code font-bold"
         value={pay.dp ? pay.dp.toLocaleString("id-ID") : ""}
-        placeholder="0"
+        placeholder="0 (Enter = Simpan)"
         onChange={(e) => handleMoneyChange(e, (num) => setPay({ ...pay, dp: num }))}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && onEnterSubmit) {
+            e.preventDefault();
+            onEnterSubmit();
+          }
+        }}
       />
     </div>
     <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -277,7 +307,6 @@ const Kasbon = ({ total, pay, setPay, known }) => (
     </div>
   </div>
 );
-
 export default function PaymentPanel({ total, pay, setPay, onSubmit, saving, disabled }) {
   const { penjualan, kasbon, settings } = useData();
   const all = penjualan.concat(kasbon).sort((a, b) => new Date(a.tanggal) - new Date(b.tanggal));
@@ -289,6 +318,10 @@ export default function PaymentPanel({ total, pay, setPay, onSubmit, saving, dis
     const k = phoneKey(x.noHp);
     if (k && x.namaPelanggan) known[k] = String(x.namaPelanggan).trim();
   });
+
+  const safeSubmit = () => {
+    if (!disabled && !saving && onSubmit) onSubmit();
+  };
 
   return (
     <div className="space-y-3">
@@ -326,9 +359,13 @@ export default function PaymentPanel({ total, pay, setPay, onSubmit, saving, dis
         })}
       </div>
 
-      {pay.metode === "Tunai" && <Tunai total={total} pay={pay} setPay={setPay} />}
+      {pay.metode === "Tunai" && (
+        <Tunai total={total} pay={pay} setPay={setPay} onEnterSubmit={safeSubmit} />
+      )}
       {pay.metode === "QRIS" && <QrisBox total={total} settings={settings} />}
-      {pay.metode === "Kasbon" && <Kasbon total={total} pay={pay} setPay={setPay} known={known} />}
+      {pay.metode === "Kasbon" && (
+        <Kasbon total={total} pay={pay} setPay={setPay} known={known} onEnterSubmit={safeSubmit} />
+      )}
 
       {pay.metode !== "Kasbon" && (
         <div className="grid grid-cols-2 gap-2">
@@ -339,6 +376,12 @@ export default function PaymentPanel({ total, pay, setPay, onSubmit, saving, dis
             placeholder="Nama Pelanggan (opsional)"
             value={pay.nama}
             onChange={(e) => setPay({ ...pay, nama: e.target.value })}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                safeSubmit();
+              }
+            }}
           />
           <PhoneInput
             testid="customer-phone-input"
@@ -346,6 +389,7 @@ export default function PaymentPanel({ total, pay, setPay, onSubmit, saving, dis
             pay={pay}
             setPay={setPay}
             known={known}
+            onEnterSubmit={safeSubmit}
           />
         </div>
       )}
@@ -367,7 +411,7 @@ export default function PaymentPanel({ total, pay, setPay, onSubmit, saving, dis
             <Loader2 className="mr-2 h-5 w-5 animate-spin" /> Menyimpan Transaksi...
           </>
         ) : (
-          `Selesaikan Transaksi · ${rupiah(total)}`
+          `Selesaikan Transaksi (Enter) · ${rupiah(total)}`
         )}
       </Button>
     </div>
