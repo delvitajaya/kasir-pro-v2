@@ -1,4 +1,6 @@
-export const APP_VERSION = "2.2.0";
+export const APP_VERSION = "2.2.1";
+
+const LOOP_GUARD_KEY = "kasirku_update_attempted_version";
 
 export async function checkForAppUpdate() {
   if (typeof navigator !== "undefined" && !navigator.onLine) {
@@ -15,10 +17,23 @@ export async function checkForAppUpdate() {
     }
     const remote = await res.json();
     const latestVersion = String(remote?.version || APP_VERSION).trim();
-    const hasUpdate = latestVersion !== APP_VERSION;
+
+    if (latestVersion === APP_VERSION) {
+      try {
+        sessionStorage.removeItem(LOOP_GUARD_KEY);
+      } catch {}
+      return { status: "uptodate", currentVersion: APP_VERSION, latestVersion };
+    }
+
+    // Pengaman anti-loop: jika versi ini baru saja memicu reload, jangan ulangi terus
+    try {
+      if (sessionStorage.getItem(LOOP_GUARD_KEY) === latestVersion) {
+        return { status: "uptodate", currentVersion: APP_VERSION, latestVersion };
+      }
+    } catch {}
 
     return {
-      status: hasUpdate ? "available" : "uptodate",
+      status: "available",
       currentVersion: APP_VERSION,
       latestVersion,
       notes: remote?.notes || "",
@@ -28,8 +43,11 @@ export async function checkForAppUpdate() {
   }
 }
 
-export async function applyAppUpdate() {
+export async function applyAppUpdate(targetVersion = "") {
   try {
+    if (targetVersion) {
+      sessionStorage.setItem(LOOP_GUARD_KEY, targetVersion);
+    }
     if ("serviceWorker" in navigator) {
       const regs = await navigator.serviceWorker.getRegistrations();
       await Promise.all(regs.map((r) => r.update().catch(() => {})));
