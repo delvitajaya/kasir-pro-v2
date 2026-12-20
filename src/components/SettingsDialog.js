@@ -7,8 +7,10 @@ import {
   Loader2,
   Lock,
   LogOut,
+  RefreshCw,
   Save,
   ShieldCheck,
+  Sparkles,
   Store,
   Unlock,
 } from "lucide-react";
@@ -23,6 +25,7 @@ import { clearSavedLicense, getSavedLicense } from "../lib/license";
 import { getOwnerPin, isCashierMode, setCashierMode, setOwnerPin } from "../lib/ownerLock";
 import { applyBusinessPreset, BUSINESS_PRESETS } from "../lib/categories";
 import { postAction, errMsg } from "../lib/api";
+import { APP_VERSION, checkForAppUpdate, applyAppUpdate } from "../lib/appVersion";
 
 const Field = ({ id, label, children }) => (
   <div className="space-y-1.5">
@@ -38,6 +41,7 @@ export default function SettingsDialog({ open, onOpenChange }) {
   const { settings, setSettings } = useData();
   const [f, setF] = useState(settings);
   const [saving, setSaving] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [locked, setLocked] = useState(() => isCashierMode());
   const [pinInput, setPinInput] = useState("");
   const [newPin, setNewPin] = useState(() => getOwnerPin());
@@ -51,6 +55,26 @@ export default function SettingsDialog({ open, onOpenChange }) {
       setPinInput("");
     }
   }, [open, settings]);
+
+  const handleManualCheckUpdate = async () => {
+    setCheckingUpdate(true);
+    try {
+      const res = await checkForAppUpdate();
+      if (res.status === "offline") {
+        toast.warning("Sedang offline — hubungkan internet untuk mengecek pembaruan.");
+      } else if (res.status === "available") {
+        toast.success(`Versi baru v${res.latestVersion} ditemukan! Memperbarui aplikasi...`);
+        setTimeout(() => applyAppUpdate(), 1200);
+      } else if (res.status === "uptodate") {
+        toast.success(`Aplikasi sudah menggunakan versi terbaru (v${APP_VERSION}).`);
+      } else {
+        toast.info("Menyegarkan cache aplikasi ke versi terbaru...");
+        setTimeout(() => applyAppUpdate(), 1000);
+      }
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
@@ -141,6 +165,32 @@ export default function SettingsDialog({ open, onOpenChange }) {
       setSaving(false);
     }
   };
+  const UpdateCard = (
+    <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs">
+      <div className="flex items-center gap-2.5 min-w-0">
+        <div className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-blue-100 text-blue-700">
+          <Sparkles className="h-4 w-4" />
+        </div>
+        <div className="min-w-0">
+          <p className="font-extrabold text-slate-900">KasirKu Pro v{APP_VERSION}</p>
+          <p className="truncate text-[11px] text-slate-500">Auto-update aktif saat terhubung internet</p>
+        </div>
+      </div>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={checkingUpdate}
+        onClick={handleManualCheckUpdate}
+        data-testid="check-update-button"
+        className="btn-press h-8 shrink-0 rounded-xl border-blue-200 bg-white px-3 text-xs font-extrabold text-blue-700 hover:bg-blue-50"
+      >
+        <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${checkingUpdate ? "animate-spin" : ""}`} />
+        {checkingUpdate ? "Mengecek..." : "Cek Pembaruan"}
+      </Button>
+    </div>
+  );
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -214,6 +264,8 @@ export default function SettingsDialog({ open, onOpenChange }) {
               </div>
             </form>
 
+            {UpdateCard}
+
             <details
               className="rounded-2xl border border-blue-200 bg-blue-50/60 p-3.5 text-xs text-slate-700"
               open
@@ -229,7 +281,7 @@ export default function SettingsDialog({ open, onOpenChange }) {
                   <b>Cetak Struk &amp; Nota:</b> Setelah pembayaran selesai, klik <b>Cetak Thermal</b>, <b>Unduh PDF</b>, <b>Print Biasa</b>, atau <b>Kirim WA</b>.
                 </li>
                 <li>
-                  <b>Shortcut Keyboard PC/Windows:</b> <code>F2</code> Cari/Barcode · <code>F4</code> Uang Diterima · <code>F7</code> Uang Pas · <code>F8</code> Simpan Bayar · <code>F9</code> Buka Laci Kasir · <code>Esc</code> Transaksi Baru.
+                  <b>Shortcut Keyboard PC/Windows:</b> <code>F2</code> Cari/Barcode · <code>Enter</code> Lanjut Bayar · <code>F7</code> Uang Pas · <code>F9</code> Buka Laci Kasir.
                 </li>
                 <li>
                   <b>Mode Offline:</b> Jika internet mati, tetap lanjutkan transaksi—data otomatis tersinkron saat internet kembali aktif.
@@ -262,6 +314,8 @@ export default function SettingsDialog({ open, onOpenChange }) {
                   </Button>
                 </div>
               )}
+
+              {UpdateCard}
 
               <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-3 text-xs text-emerald-900">
                 <div className="flex items-center gap-2.5">
@@ -421,7 +475,7 @@ export default function SettingsDialog({ open, onOpenChange }) {
                     <b>Cetak Struk &amp; Nota:</b> Setelah pembayaran selesai, klik <b>Cetak Thermal</b>, <b>Unduh PDF</b>, <b>Print Biasa</b>, atau <b>Kirim WA</b>.
                   </li>
                   <li>
-                    <b>Shortcut Keyboard &amp; Laci Kasir (Windows):</b> <code>F2</code> Cari/Barcode · <code>F4</code> Uang Diterima · <code>F7</code> Uang Pas · <code>F8</code> Simpan Bayar · <code>F9</code> Buka Laci Kasir · <code>Esc</code> Transaksi Baru.
+                    <b>Shortcut Keyboard &amp; Laci Kasir (Windows):</b> <code>F2</code> Cari/Barcode · <code>Enter</code> Lanjut Bayar · <code>F7</code> Uang Pas · <code>F9</code> Buka Laci Kasir.
                   </li>
                   <li>
                     <b>Mode Offline:</b> Jika internet mati, tetap lanjutkan transaksi—data otomatis tersinkron saat internet kembali aktif.
