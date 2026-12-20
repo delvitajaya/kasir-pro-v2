@@ -1,5 +1,5 @@
 {
-  "version": "2.1.0",
+  "version": "2.2.0",
   "releasedAt": "2026-12-20",
-  "notes": "Tampilan baru KasirKu Pro, Mode Offline-First, Smart Enter Kasir & Nota WA/PDF."
+  "notes": "QR Code Download Android & Windows di Halaman Login serta Menu Pengaturan."
 }
