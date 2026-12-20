@@ -26,6 +26,7 @@ import { getOwnerPin, isCashierMode, setCashierMode, setOwnerPin } from "../lib/
 import { applyBusinessPreset, BUSINESS_PRESETS } from "../lib/categories";
 import { postAction, errMsg } from "../lib/api";
 import { APP_VERSION, checkForAppUpdate, applyAppUpdate } from "../lib/appVersion";
+import DownloadQrSection from "./DownloadQrSection";
 
 const Field = ({ id, label, children }) => (
   <div className="space-y-1.5">
@@ -35,7 +36,6 @@ const Field = ({ id, label, children }) => (
     {children}
   </div>
 );
-
 export default function SettingsDialog({ open, onOpenChange }) {
   const [dbOpen, setDbOpen] = useState(false);
   const { settings, setSettings } = useData();
@@ -75,7 +75,6 @@ export default function SettingsDialog({ open, onOpenChange }) {
       setCheckingUpdate(false);
     }
   };
-
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
   const handleBusinessChange = (e) => {
@@ -167,7 +166,7 @@ export default function SettingsDialog({ open, onOpenChange }) {
   };
   const UpdateCard = (
     <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs">
-      <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex min-w-0 items-center gap-2.5">
         <div className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-blue-100 text-blue-700">
           <Sparkles className="h-4 w-4" />
         </div>
@@ -265,6 +264,7 @@ export default function SettingsDialog({ open, onOpenChange }) {
             </form>
 
             {UpdateCard}
+            <DownloadQrSection compact />
 
             <details
               className="rounded-2xl border border-blue-200 bg-blue-50/60 p-3.5 text-xs text-slate-700"
@@ -316,6 +316,7 @@ export default function SettingsDialog({ open, onOpenChange }) {
               )}
 
               {UpdateCard}
+              <DownloadQrSection compact />
 
               <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-3 text-xs text-emerald-900">
                 <div className="flex items-center gap-2.5">
@@ -406,7 +407,6 @@ export default function SettingsDialog({ open, onOpenChange }) {
                   onChange={set("pesanPenutup")}
                 />
               </Field>
-
               <div className="space-y-1.5 rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
                 <Label className="text-xs font-bold uppercase tracking-wider text-slate-600">
                   Kode QRIS Pembayaran Toko (Opsional)
