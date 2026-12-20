@@ -15,10 +15,13 @@ export const LINK_DOWNLOAD_WINDOWS = [
   "/uc?export=download&id=1EhotomaaYaThIRgvEaDn8p_G6A6qUrY2",
 ].join("");
 
-const qrImgUrl = (targetUrl) =>
+const primaryQrUrl = (targetUrl) =>
   `https://qrserver.com{encodeURIComponent(
     targetUrl
   )}`;
+
+const backupQrUrl = (targetUrl) =>
+  `https://quickchart.io{encodeURIComponent(targetUrl)}`;
 
 export default function DownloadQrSection({ compact = false }) {
   const [zoomItem, setZoomItem] = useState(null);
@@ -41,6 +44,13 @@ export default function DownloadQrSection({ compact = false }) {
       accent: "text-slate-700",
     },
   ];
+
+  const handleImgError = (e, targetUrl) => {
+    if (!e.currentTarget.dataset.fallbackUsed) {
+      e.currentTarget.dataset.fallbackUsed = "1";
+      e.currentTarget.src = backupQrUrl(targetUrl);
+    }
+  };
 
   return (
     <div className="space-y-2.5">
@@ -70,7 +80,8 @@ export default function DownloadQrSection({ compact = false }) {
               className="btn-press mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-2xs"
             >
               <img
-                src={qrImgUrl(item.url)}
+                src={primaryQrUrl(item.url)}
+                onError={(e) => handleImgError(e, item.url)}
                 alt={`QR Download ${item.title}`}
                 className={compact ? "h-24 w-24 object-contain" : "h-28 w-28 object-contain"}
               />
@@ -117,7 +128,8 @@ export default function DownloadQrSection({ compact = false }) {
               </button>
             </div>
             <img
-              src={qrImgUrl(zoomItem.url)}
+              src={primaryQrUrl(zoomItem.url)}
+              onError={(e) => handleImgError(e, zoomItem.url)}
               alt={`QR Besar ${zoomItem.title}`}
               className="mx-auto mt-3 h-56 w-56 rounded-2xl border border-slate-200 bg-white p-2 object-contain"
             />
