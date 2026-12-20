@@ -1,5 +1,6 @@
+import { useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import { Toaster } from "sonner";
+import { Toaster, toast } from "sonner";
 import { DataProvider } from "./context/DataContext";
 import Layout from "./components/Layout";
 import LicenseGate from "./components/LicenseGate";
@@ -7,8 +8,31 @@ import POSPage from "./pages/POSPage";
 import ProdukPage from "./pages/ProdukPage";
 import KasbonLaporanPage from "./pages/KasbonLaporanPage";
 import OwnerFinancePage from "./pages/OwnerFinancePage";
+import { checkForAppUpdate, applyAppUpdate } from "./lib/appVersion";
 
 export default function App() {
+  useEffect(() => {
+    let timer;
+    const runAutoCheck = async () => {
+      const res = await checkForAppUpdate();
+      if (res.status === "available") {
+        toast.info(`Pembaruan KasirKu Pro v${res.latestVersion} tersedia! Memperbarui otomatis...`, {
+          duration: 3000,
+        });
+        timer = setTimeout(() => {
+          applyAppUpdate();
+        }, 2000);
+      }
+    };
+
+    runAutoCheck();
+    window.addEventListener("online", runAutoCheck);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("online", runAutoCheck);
+    };
+  }, []);
+
   return (
     <BrowserRouter>
       <Toaster
