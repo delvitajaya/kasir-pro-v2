@@ -4,12 +4,26 @@ import { CENTRAL_SERVER_URL, getSavedLicense } from "./license";
 
 const num = (v) => Number(v) || 0;
 const pick = (o, keys, def) => {
-  for (const k of keys) if (o[k] !== undefined && o[k] !== null && o[k] !== "") return o[k];
+  if (!o || typeof o !== "object") return def;
+  for (const k of keys) {
+    if (o[k] !== undefined && o[k] !== null && o[k] !== "") return o[k];
+  }
   return def;
 };
-const parseItems = (v) => {
+
+const toArr = (v) => {
   if (Array.isArray(v)) return v;
-  try { return JSON.parse(v || "[]"); } catch { return []; }
+  if (typeof v === "string") {
+    const trimmed = v.trim();
+    if (!trimmed) return [];
+    try {
+      const parsed = JSON.parse(trimmed);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
 };
 
 export const normProduct = (p) => ({
@@ -25,12 +39,12 @@ export const normProduct = (p) => ({
 });
 
 export const normSale = (s) => {
-  const items = parseItems(pick(s, ["items", "detail", "itemsJson"], [])).map((i) => ({
+  const items = toArr(pick(s, ["items", "detail", "itemsJson"], [])).map((i) => ({
     ...i,
     namaProduk: pick(i, ["namaProduk", "nama"], "-"),
-    qty: num(i.qty),
+    qty: num(i?.qty),
     hargaJual: num(pick(i, ["hargaJual", "harga"], 0)),
-    hargaModal: num(i.hargaModal),
+    hargaModal: num(i?.hargaModal),
   }));
   const laba = items.reduce((a, i) => a + (i.hargaJual - i.hargaModal) * i.qty, 0);
   return {
@@ -59,14 +73,17 @@ export const normKasbon = (k, i) => {
     totalHutang: total,
     dibayar,
     sisaHutang: sisa,
-    riwayatBayar: parseItems(k.riwayatBayar),
+    riwayatBayar: toArr(k?.riwayatBayar),
     status: pick(k, ["status"], sisa <= 0 ? "Lunas" : "Belum Lunas"),
     jatuhTempo: String(pick(k, ["jatuhTempo", "tempo", "dueDate"], "")).slice(0, 10),
   };
 };
-
 export const normPurchase = (b) => {
-  const items = parseItems(b.items).map((i) => ({ ...i, qty: num(i.qty), hargaBeli: num(i.hargaBeli) }));
+  const items = toArr(b?.items).map((i) => ({
+    ...i,
+    qty: num(i?.qty),
+    hargaBeli: num(i?.hargaBeli ?? i?.hargaModal),
+  }));
   return {
     ...b,
     idPembelian: String(pick(b, ["idPembelian", "id"], "-")),
@@ -74,7 +91,13 @@ export const normPurchase = (b) => {
     namaSupplier: pick(b, ["namaSupplier", "supplier"], "-"),
     noFaktur: String(pick(b, ["noFaktur", "faktur"], "")),
     items,
-    total: num(pick(b, ["total"], items.reduce((a, i) => a + i.qty * i.hargaBeli, 0))),
+    total: num(
+      pick(
+        b,
+        ["total"],
+        items.reduce((a, i) => a + i.qty * i.hargaBeli, 0)
+      )
+    ),
   };
 };
 
@@ -90,18 +113,20 @@ export const normFinance = (f) => ({
   dibuatPada: String(pick(f, ["dibuatPada"], "")),
 });
 
-export const normalize = (d) => ({
-  produk: (d.produk || []).map(normProduct),
-  penjualan: (d.penjualan || []).map(normSale),
-  kasbon: (d.kasbon || []).map(normKasbon),
-  pembelian: (d.pembelian || []).map(normPurchase),
-  keuangan: (d.keuangan || []).map(normFinance),
-  pengaturan: d.pengaturan || {},
+export const normalize = (d = {}) => ({
+  produk: toArr(d?.produk).map(normProduct),
+  penjualan: toArr(d?.penjualan).map(normSale),
+  kasbon: toArr(d?.kasbon).map(normKasbon),
+  pembelian: toArr(d?.pembelian).map(normPurchase),
+  keuangan: toArr(d?.keuangan).map(normFinance),
+  pengaturan: d?.pengaturan && typeof d.pengaturan === "object" ? d.pengaturan : {},
 });
 
 const getActiveUsername = (settings) => {
   const acc = getSavedLicense();
-  return String(settings?.username || acc?.username || "").trim().toLowerCase();
+  return String(settings?.username || acc?.username || "")
+    .trim()
+    .toLowerCase();
 };
 
 export const fetchAll = async (settings) => {
@@ -110,14 +135,23 @@ export const fetchAll = async (settings) => {
   }
   const username = getActiveUsername(settings);
   if (!username) {
-    return normalize({ produk: [], penjualan: [], kasbon: [], pembelian: [], keuangan: [], pengaturan: {} });
+    return normalize({
+      produk: [],
+      penjualan: [],
+      kasbon: [],
+      pembelian: [],
+      keuangan: [],
+      pengaturan: {},
+    });
   }
   const url = `${CENTRAL_SERVER_URL}?action=fetch&username=${encodeURIComponent(username)}&t=${Date.now()}`;
   const response = await fetch(url, { method: "GET", redirect: "follow" });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const data = await response.json();
-  if (data.status && data.status !== "success") throw new Error(data.message || "Gagal memuat data");
-  if (data.pengaturan && Object.keys(data.pengaturan).length > 0) {
+  if (data.status && data.status !== "success") {
+    throw new Error(data.message || "Gagal memuat data");
+  }
+  if (data.pengaturan && typeof data.pengaturan === "object" && Object.keys(data.pengaturan).length > 0) {
     saveSettings({ ...loadSettings(), ...data.pengaturan });
   }
   return normalize(data);
