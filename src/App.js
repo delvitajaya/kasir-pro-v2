@@ -11,7 +11,18 @@ import OwnerFinancePage from "./pages/OwnerFinancePage";
 export default function App() {
   return (
     <BrowserRouter>
-      <Toaster richColors position="top-center" />
+      <Toaster
+        richColors
+        position="top-center"
+        toastOptions={{
+          style: {
+            borderRadius: "14px",
+            fontFamily: "'Plus Jakarta Sans', sans-serif",
+            fontSize: "13px",
+            fontWeight: 600,
+          },
+        }}
+      />
       <LicenseGate>
         <DataProvider>
           <Layout>
