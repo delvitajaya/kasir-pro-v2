@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { fetchAll, postAction, errMsg, normalize } from "../lib/api";
+import { fetchAll, postBatchSync, errMsg, normalize } from "../lib/api";
 import { applyAction } from "../lib/actions";
 import { getSavedLicense } from "../lib/license";
 import { loadSettings, saveSettings } from "../lib/settings";
@@ -8,18 +8,12 @@ import { loadSettings, saveSettings } from "../lib/settings";
 const Ctx = createContext(null);
 
 const EMPTY_DATA = {
-  produk: [],
-  penjualan: [],
-  kasbon: [],
-  pembelian: [],
-  keuangan: [],
-  pengaturan: {},
+  produk: [], penjualan: [], kasbon: [], pembelian: [], keuangan: [], pengaturan: {},
 };
 
 const getStoreKey = (s) => {
   const acc = getSavedLicense();
-  const user = String(s?.username || acc?.username || "default").trim().toLowerCase();
-  return user || "default";
+  return String(s?.username || acc?.username || "default").trim().toLowerCase() || "default";
 };
 
 const cacheKey = (s) => `kasirku_offline_cache_${getStoreKey(s)}`;
@@ -28,17 +22,14 @@ const outboxKey = (s) => `kasirku_offline_outbox_${getStoreKey(s)}`;
 function readCache(s) {
   try {
     const raw = JSON.parse(localStorage.getItem(cacheKey(s)) || "null");
-    if (!raw || typeof raw !== "object") return EMPTY_DATA;
-    return normalize(raw);
+    return raw && typeof raw === "object" ? normalize(raw) : EMPTY_DATA;
   } catch {
     return EMPTY_DATA;
   }
 }
 
 function writeCache(s, d) {
-  try {
-    localStorage.setItem(cacheKey(s), JSON.stringify(d));
-  } catch {}
+  try { localStorage.setItem(cacheKey(s), JSON.stringify(d)); } catch {}
 }
 
 function readOutbox(s) {
@@ -51,9 +42,7 @@ function readOutbox(s) {
 }
 
 function writeOutbox(s, list) {
-  try {
-    localStorage.setItem(outboxKey(s), JSON.stringify(list));
-  } catch {}
+  try { localStorage.setItem(outboxKey(s), JSON.stringify(list)); } catch {}
 }
 
 export const DataProvider = ({ children }) => {
@@ -61,9 +50,7 @@ export const DataProvider = ({ children }) => {
   const [data, setData] = useState(() => readCache(loadSettings()));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [online, setOnline] = useState(() =>
-    typeof navigator !== "undefined" ? navigator.onLine : true
-  );
+  const [online, setOnline] = useState(() => (typeof navigator !== "undefined" ? navigator.onLine : true));
   const [pending, setPending] = useState(() => readOutbox(loadSettings()).length);
 
   const settingsRef = useRef(settings);
@@ -73,10 +60,10 @@ export const DataProvider = ({ children }) => {
   const syncingRef = useRef(false);
   const reqId = useRef(0);
 
-  const refresh = useCallback(async (s = settingsRef.current) => {
+  const refresh = useCallback(async (s = settingsRef.current, silent = false) => {
     const id = ++reqId.current;
     const cached = readCache(s);
-    if (cached.produk.length > 0 || cached.penjualan.length > 0) {
+    if (!silent && (cached.produk.length > 0 || cached.penjualan.length > 0)) {
       setData(cached);
     }
 
@@ -86,12 +73,11 @@ export const DataProvider = ({ children }) => {
       return;
     }
 
-    setLoading(true);
+    if (!silent) setLoading(true);
     try {
       let d = await fetchAll(s);
       if (id !== reqId.current) return;
 
-      // Terapkan ulang antrean transaksi offline yang belum sempat terkirim
       const pendingJobs = readOutbox(s);
       if (pendingJobs.length > 0) {
         let mergedData = structuredClone(d);
@@ -103,37 +89,19 @@ export const DataProvider = ({ children }) => {
 
       setData(d);
       writeCache(s, d);
-
-      if (d.pengaturan && Object.keys(d.pengaturan).length > 0) {
-        setSettingsState((prev) => {
-          const merged = { ...prev, ...d.pengaturan };
-          if (
-            merged.namaToko !== prev.namaToko ||
-            merged.alamatToko !== prev.alamatToko ||
-            merged.pesanPenutup !== prev.pesanPenutup
-          ) {
-            saveSettings(merged);
-            return merged;
-          }
-          return prev;
-        });
-      }
       setError("");
     } catch (e) {
-      if (id !== reqId.current) return;
+      if (id !== reqId.current || silent) return;
       const fallback = readCache(s);
       if (fallback.produk.length > 0 || fallback.penjualan.length > 0) {
         setData(fallback);
-        setError("");
       } else {
         setError(errMsg(e));
-        toast.error("Gagal memuat data: " + errMsg(e));
       }
     } finally {
-      if (id === reqId.current) setLoading(false);
+      if (id === reqId.current && !silent) setLoading(false);
     }
   }, []);
-
   const flushOutbox = useCallback(async (s = settingsRef.current) => {
     if (syncingRef.current) return;
     if (typeof navigator !== "undefined" && !navigator.onLine) return;
@@ -146,17 +114,21 @@ export const DataProvider = ({ children }) => {
 
     syncingRef.current = true;
     try {
-      while (true) {
-        const list = readOutbox(s);
-        if (!list.length) break;
-        const job = list[0];
-        await postAction(s, job.action, job.payload, job.extra || {});
-        const remaining = readOutbox(s).filter((x) => x.id !== job.id);
-        writeOutbox(s, remaining);
-        setPending(remaining.length);
+      const batch = currentQueue.slice(0, 50); // Kirim sekaligus maksimal 50 transaksi per batch
+      const res = await postBatchSync(s, batch);
+      const syncedSet = new Set(res.syncedIds || batch.map((b) => b.id));
+      
+      const remaining = readOutbox(s).filter((x) => !syncedSet.has(x.id));
+      writeOutbox(s, remaining);
+      setPending(remaining.length);
+
+      if (remaining.length > 0) {
+        syncingRef.current = false;
+        return flushOutbox(s);
       }
-      toast.success("Semua transaksi offline berhasil disinkronkan ke Cloud!");
-      await refresh(s);
+
+      toast.success("Data berhasil disinkronkan ke Cloud!");
+      await refresh(s, true);
     } catch {
       setPending(readOutbox(s).length);
     } finally {
@@ -168,19 +140,45 @@ export const DataProvider = ({ children }) => {
     refresh(settings).then(() => flushOutbox(settings));
   }, [settings.apiUrl, settings.username]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Auto-Polling tiap 20 detik untuk sinkronisasi Multi-Device Real-Time
   useEffect(() => {
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible" && navigator.onLine && !syncingRef.current) {
+        if (readOutbox(settingsRef.current).length > 0) {
+          flushOutbox(settingsRef.current);
+        } else {
+          refresh(settingsRef.current, true);
+        }
+      }
+    }, 20000);
+    return () => clearInterval(interval);
+  }, [refresh, flushOutbox]);
+
+  // Sinkronisasi instan antar-tab di browser yang sama
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key === cacheKey(settingsRef.current) && e.newValue) {
+        try { setData(normalize(JSON.parse(e.newValue))); } catch {}
+      }
+      if (e.key === outboxKey(settingsRef.current)) {
+        setPending(readOutbox(settingsRef.current).length);
+      }
+    };
     const handleOnline = () => {
       setOnline(true);
-      toast.info("Koneksi internet kembali aktif, menyinkronkan data...");
+      toast.info("Internet aktif — menyinkronkan data...");
       flushOutbox(settingsRef.current);
     };
     const handleOffline = () => {
       setOnline(false);
-      toast.warning("Mode Offline aktif — transaksi tetap tersimpan aman di perangkat.");
+      toast.warning("Mode Offline aktif — transaksi disimpan lokal.");
     };
+
+    window.addEventListener("storage", onStorage);
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
     return () => {
+      window.removeEventListener("storage", onStorage);
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
     };
@@ -216,20 +214,7 @@ export const DataProvider = ({ children }) => {
   };
 
   return (
-    <Ctx.Provider
-      value={{
-        settings,
-        setSettings,
-        ...data,
-        loading,
-        error,
-        refresh,
-        act,
-        pending,
-        online,
-        flushOutbox,
-      }}
-    >
+    <Ctx.Provider value={{ settings, setSettings, ...data, loading, error, refresh, act, pending, online, flushOutbox }}>
       {children}
     </Ctx.Provider>
   );
