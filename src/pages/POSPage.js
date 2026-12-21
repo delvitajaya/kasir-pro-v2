@@ -87,10 +87,16 @@ export default function POSPage() {
     online = true,
     pending = 0,
   } = useData();
-  const locked = isCashierMode();
+  const [locked, setLocked] = useState(() => isCashierMode());
   const searchInputRef = useRef(null);
   const isOtomotif = (settings?.jenisUsaha || "otomotif") === "otomotif";
   const secondPriceLabel = getSecondPriceLabel(settings?.jenisUsaha);
+
+  useEffect(() => {
+    const sync = () => setLocked(isCashierMode());
+    window.addEventListener("kasir_owner_lock_changed", sync);
+    return () => window.removeEventListener("kasir_owner_lock_changed", sync);
+  }, []);
 
   const todayStats = useMemo(() => {
     const todayStr = new Date().toISOString().slice(0, 10);
@@ -149,8 +155,12 @@ export default function POSPage() {
         (!s ||
           p.namaProduk.toLowerCase().includes(s) ||
           p.barcode.includes(s) ||
-          p.tipeMobil.toLowerCase().includes(s) ||
-          p.nomorPart.toLowerCase().replace(/[\s-]/g, "").includes(s.replace(/[\s-]/g, "")))
+          (isOtomotif && p.tipeMobil.toLowerCase().includes(s)) ||
+          (isOtomotif &&
+            p.nomorPart
+              .toLowerCase()
+              .replace(/[\s-]/g, "")
+              .includes(s.replace(/[\s-]/g, ""))))
     );
   }, [produk, q, kat, mobil, isOtomotif]);
 
@@ -447,6 +457,11 @@ export default function POSPage() {
             <span className="hidden items-center gap-1 rounded-full bg-blue-50 px-2.5 py-1 font-bold text-blue-700 sm:inline-flex">
               <CheckCircle2 className="h-3.5 w-3.5" /> Scanner Siap
             </span>
+            {locked && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 font-extrabold text-amber-800">
+                <Lock className="h-3 w-3" /> Mode Kasir
+              </span>
+            )}
           </div>
           <div className="flex items-center gap-2">
             {heldCarts.length > 0 && (
@@ -455,7 +470,7 @@ export default function POSPage() {
               </button>
             )}
             <button type="button" onClick={() => setShiftOpen(true)} className="btn-press inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-extrabold text-white shadow-2xs hover:bg-rose-700">
-              <Lock className="h-3.5 w-3.5" /> Tutup Kasir
+              <Lock className="h-3.5 w-3.5" /> Tutup Shift
             </button>
           </div>
         </div>
@@ -510,7 +525,7 @@ export default function POSPage() {
 
         <div data-testid="pos-product-grid" className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
           {list.map((p) => (
-            <ProductTile key={p.barcode} p={p} mode={mode} inCart={cart.find((i) => i.barcode === p.barcode)?.qty} onAdd={add} />
+            <ProductTile key={p.barcode} p={p} mode={mode} isOtomotif={isOtomotif} inCart={cart.find((i) => i.barcode === p.barcode)?.qty} onAdd={add} />
           ))}
         </div>
 
