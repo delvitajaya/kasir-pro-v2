@@ -145,7 +145,7 @@ export const DataProvider = ({ children }) => {
       const batch = currentQueue.slice(0, 50);
       const res = await postBatchSync(s, batch);
       const syncedSet = new Set(res.syncedIds || batch.map((b) => b.id));
-      
+
       const remaining = readOutbox(s).filter((x) => !syncedSet.has(x.id));
       writeOutbox(s, remaining);
       setPending(remaining.length);
@@ -180,7 +180,6 @@ export const DataProvider = ({ children }) => {
     }, 20000);
     return () => clearInterval(interval);
   }, [refresh, flushOutbox]);
-
   useEffect(() => {
     const onStorage = (e) => {
       if (e.key === cacheKey(settingsRef.current) && e.newValue) {
@@ -199,7 +198,17 @@ export const DataProvider = ({ children }) => {
       setOnline(false);
       toast.warning("Mode Offline aktif — transaksi disimpan lokal.");
     };
-  // Perlindungan 1 & 2: Persistent Storage + Peringatan Tutup Tab jika masih ada antrean offline
+
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, [flushOutbox]);
+
   useEffect(() => {
     if (typeof navigator !== "undefined" && navigator.storage?.persist) {
       navigator.storage.persist().catch(() => {});
@@ -216,16 +225,6 @@ export const DataProvider = ({ children }) => {
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, []);
-
-    window.addEventListener("storage", onStorage);
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
-    return () => {
-      window.removeEventListener("storage", onStorage);
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-    };
-  }, [flushOutbox]);
 
   const setSettings = (s) => {
     saveSettings(s);
