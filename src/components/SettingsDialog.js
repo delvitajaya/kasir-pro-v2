@@ -123,6 +123,28 @@ export default function SettingsDialog({ open, onOpenChange }) {
     window.location.reload();
   };
 
+  const handleLogoFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 180;
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+        const compressed = canvas.toDataURL("image/webp", 0.8);
+        setF((prev) => ({ ...prev, logoToko: compressed }));
+        toast.success("Logo toko dimuat! Klik Simpan Pengaturan Toko.");
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleQrisFileChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -159,10 +181,11 @@ export default function SettingsDialog({ open, onOpenChange }) {
         alamatToko: nextSettings.alamatToko,
         pesanPenutup: nextSettings.pesanPenutup,
         jenisUsaha: nextSettings.jenisUsaha || "otomotif",
+        logoToko: nextSettings.logoToko || "",
         qrisImage: nextSettings.qrisImage || "",
         ...(cleanPin.length >= 4 ? { ownerPin: cleanPin } : {}),
       });
-      toast.success("Pengaturan, Jenis Usaha & QRIS tersimpan ke Server Cloud");
+      toast.success("Pengaturan, Logo & QRIS tersimpan ke Server Cloud");
       onOpenChange(false);
     } catch (e) {
       toast.warning(`Tersimpan di perangkat ini, namun gagal sinkron: ${errMsg(e)}`);
@@ -210,7 +233,7 @@ export default function SettingsDialog({ open, onOpenChange }) {
           <DialogDescription className="text-xs text-slate-500">
             {locked
               ? "Akses pengaturan toko, harga modal, dan laporan keuangan dikunci oleh Owner."
-              : "Kelola profil toko, jenis usaha, kode QRIS, dan keamanan PIN Owner Anda."}
+              : "Kelola profil toko, logo usaha, jenis usaha, kode QRIS, dan PIN Owner Anda."}
           </DialogDescription>
         </DialogHeader>
 
@@ -443,6 +466,43 @@ export default function SettingsDialog({ open, onOpenChange }) {
                   onChange={set("pesanPenutup")}
                 />
               </Field>
+
+              <div className="space-y-1.5 rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
+                <Label className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                  Logo Toko / Usaha (Opsional)
+                </Label>
+                <div className="flex items-center gap-3 rounded-xl border bg-white p-2">
+                  <img
+                    src={f.logoToko || "/icon-kasir.png"}
+                    alt="Preview Logo Toko"
+                    className="h-14 w-14 rounded-xl border object-cover bg-slate-50"
+                  />
+                  <div className="min-w-0 flex-1 text-xs">
+                    <p className="font-bold text-slate-800">
+                      {f.logoToko ? "Logo Custom Aktif" : "Logo Bawaan Aplikasi"}
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Tampil di pojok kiri atas aplikasi. Klik &quot;Simpan Pengaturan Toko&quot; setelah memilih gambar.
+                    </p>
+                  </div>
+                  {f.logoToko && (
+                    <button
+                      type="button"
+                      onClick={() => setF({ ...f, logoToko: "" })}
+                      className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-100"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleLogoFileChange}
+                  className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-600 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-white hover:file:bg-blue-700"
+                />
+              </div>
+
               <div className="space-y-1.5 rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
                 <Label className="text-xs font-bold uppercase tracking-wider text-slate-600">
                   Kode QRIS Pembayaran Toko (Opsional)
