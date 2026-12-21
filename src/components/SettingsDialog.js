@@ -111,13 +111,15 @@ export default function SettingsDialog({ open, onOpenChange }) {
     }
   };
 
-  const logoutAccount = () => {
-    clearSavedLicense();
-    setSettings({ ...f, spreadsheetId: "", googleEmail: "", demo: false });
-    toast.success("Berhasil keluar dari akun toko");
-    window.location.reload();
-  };
-
+const logoutAccount = () => {
+  if (!window.confirm("Yakin ingin keluar dari akun toko? Anda perlu memasukkan Product Key lagi untuk masuk.")) {
+    return;
+  }
+  clearSavedLicense();
+  setSettings({ ...f, spreadsheetId: "", googleEmail: "", demo: false });
+  toast.success("Berhasil keluar dari akun toko");
+  window.location.reload();
+};
   const handleQrisFileChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
