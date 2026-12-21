@@ -133,7 +133,6 @@ export default function POSPage() {
             .includes(s.replace(/[\s-]/g, "")))
     );
   }, [produk, q, kat, mobil]);
-
   const setMode = (m) => {
     setModeState(m);
     setCart((c) => c.map((i) => ({ ...i, hargaJual: priceOf(i, m) })));
@@ -151,6 +150,7 @@ export default function POSPage() {
         : [...prev, { ...p, hargaUmum: p.hargaJual, hargaJual: priceOf(p, mode), qty: 1 }];
     });
   };
+
   const setQty = (barcode, qty) => {
     const p = produk.find((x) => x.barcode === barcode);
     if (p && qty > p.stok) return toast.error(`Stok tidak cukup (sisa ${p.stok})`);
@@ -205,11 +205,13 @@ export default function POSPage() {
       }
       return;
     }
-    if (produk.some((x) => x.barcode === trimmed)) {
+    const exactMatch = produk.find((x) => x.barcode === trimmed);
+    if (exactMatch) {
       beep();
       byBarcode(trimmed);
       setQ("");
     } else if (list.length === 1) {
+      beep();
       add(list[0]);
       setQ("");
     }
@@ -231,7 +233,6 @@ export default function POSPage() {
     setModeState("Umum");
     setTimeout(() => searchInputRef.current?.focus(), 60);
   };
-
   const scanRef = useRef({
     byBarcode,
     scan,
@@ -309,6 +310,7 @@ export default function POSPage() {
 
       const tag = (e.target?.tagName || "").toLowerCase();
       const isInput = tag === "input" || tag === "textarea" || tag === "select";
+      const isSearchBox = e.target === searchInputRef.current;
       const now = Date.now();
 
       if (now - lastTime > 80) buffer = "";
@@ -317,12 +319,26 @@ export default function POSPage() {
       if (e.key === "Enter") {
         if (buffer.length >= 4) {
           e.preventDefault();
+          e.stopPropagation();
           const code = buffer;
           buffer = "";
-          if (isInput && e.target.value?.endsWith(code)) {
-            e.target.value = e.target.value.slice(0, -code.length);
+
+          if (isSearchBox) {
+            setQ("");
+          } else if (isInput && e.target.value?.endsWith(code)) {
+            const nativeSetter = Object.getOwnPropertyDescriptor(
+              window.HTMLInputElement.prototype,
+              "value"
+            )?.set;
+            const cleanedVal = e.target.value.slice(0, -code.length);
+            if (nativeSetter) {
+              nativeSetter.call(e.target, cleanedVal);
+            } else {
+              e.target.value = cleanedVal;
+            }
             e.target.dispatchEvent(new Event("input", { bubbles: true }));
           }
+
           beep();
           handleScan(code);
           return;
@@ -427,7 +443,6 @@ export default function POSPage() {
       />
     </div>
   );
-
   return (
     <div className="lg:grid lg:grid-cols-[1fr_410px]">
       <section className="px-4 pt-4 pb-28 lg:px-7 lg:pt-6 lg:pb-8">
@@ -455,6 +470,7 @@ export default function POSPage() {
             </span>
           </div>
         </div>
+
         {!locked && (
           <div className="mb-4 grid grid-cols-3 gap-2.5">
             <div className="card-modern px-3.5 py-2.5">
@@ -591,7 +607,6 @@ export default function POSPage() {
           </div>
         )}
       </section>
-
       {desktop ? (
         <aside
           data-testid="cart-panel"
