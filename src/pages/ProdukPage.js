@@ -34,7 +34,7 @@ import { StockBadge } from "../components/pos/ProductTile";
 import ProductForm from "../components/ProductForm";
 import CategoryManagerDialog from "../components/CategoryManagerDialog";
 
-const Row = ({ p, onEdit, onDelete, locked, secondLabel }) => (
+const Row = ({ p, onEdit, onDelete, locked, secondLabel, isOtomotif }) => (
   <li
     data-testid={`product-row-${p.barcode}`}
     className={`flex min-w-0 items-center gap-3 rounded-2xl border bg-white p-3.5 shadow-2xs transition-all hover:border-blue-300 ${
@@ -47,7 +47,7 @@ const Row = ({ p, onEdit, onDelete, locked, secondLabel }) => (
         <StockBadge stok={p.stok} testid={`product-stock-badge-${p.barcode}`} />
       </div>
       <p className="mt-1 truncate text-xs text-slate-500">
-        {p.nomorPart && (
+        {isOtomotif && p.nomorPart && (
           <span
             data-testid={`product-part-${p.barcode}`}
             className="mr-1.5 rounded bg-slate-100 px-1.5 py-0.5 font-mono-code font-bold text-slate-700"
@@ -56,7 +56,7 @@ const Row = ({ p, onEdit, onDelete, locked, secondLabel }) => (
           </span>
         )}
         <span className="font-mono-code">{p.barcode}</span> · {p.kategori}
-        {p.tipeMobil && (
+        {isOtomotif && p.tipeMobil && (
           <>
             {" "}
             · <span className="font-semibold text-blue-700">{p.tipeMobil}</span>
@@ -126,8 +126,14 @@ export default function ProdukPage() {
   const [view, setView] = useState("produk");
   const [catOpen, setCatOpen] = useState(false);
   const [categories, setCategories] = useState(() => loadCategories(produk));
+
+  const isOtomotif = (settings?.jenisUsaha || "otomotif") === "otomotif";
   const secondLabel = getSecondPriceLabel(settings?.jenisUsaha).replace(/^Harga\s+/i, "");
 
+  useEffect(() => {
+    setCategories(loadCategories(produk));
+    setKat("Semua");
+  }, [settings?.jenisUsaha, produk]);
   useEffect(() => {
     const sync = () => setLocked(isCashierMode());
     window.addEventListener("kasir_owner_lock_changed", sync);
@@ -152,13 +158,14 @@ export default function ProdukPage() {
         (!s ||
           p.namaProduk.toLowerCase().includes(s) ||
           p.barcode.includes(s) ||
-          p.tipeMobil.toLowerCase().includes(s) ||
-          p.nomorPart
-            .toLowerCase()
-            .replace(/[\s-]/g, "")
-            .includes(s.replace(/[\s-]/g, "")))
+          (isOtomotif && p.tipeMobil.toLowerCase().includes(s)) ||
+          (isOtomotif &&
+            p.nomorPart
+              .toLowerCase()
+              .replace(/[\s-]/g, "")
+              .includes(s.replace(/[\s-]/g, ""))))
     );
-  }, [produk, q, kat]);
+  }, [produk, q, kat, isOtomotif]);
 
   const confirmDelete = async () => {
     try {
@@ -201,7 +208,6 @@ export default function ProdukPage() {
           </div>
         )}
       </div>
-
       {!locked && (
         <div className="mt-4 grid grid-cols-3 gap-2.5">
           <div className="card-modern px-3.5 py-2.5">
@@ -294,7 +300,6 @@ export default function ProdukPage() {
             </div>
           )}
           <RestockDialog open={restock} onOpenChange={setRestock} items={low} />
-
           <div className="relative mt-4">
             <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <Input
@@ -302,7 +307,11 @@ export default function ProdukPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               className="h-12 rounded-xl border-slate-200 bg-white pl-10 text-sm shadow-2xs focus:border-blue-600"
-              placeholder="Cari nama produk / kode / barcode..."
+              placeholder={
+                isOtomotif
+                  ? "Cari nama produk / nomor part / tipe mobil / barcode..."
+                  : "Cari nama produk / kategori / barcode..."
+              }
             />
           </div>
 
@@ -340,6 +349,7 @@ export default function ProdukPage() {
                 p={p}
                 locked={locked}
                 secondLabel={secondLabel}
+                isOtomotif={isOtomotif}
                 onEdit={(x) => setForm({ open: true, product: x })}
                 onDelete={setDel}
               />
@@ -396,4 +406,3 @@ export default function ProdukPage() {
     </div>
   );
 }
-
