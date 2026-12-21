@@ -21,10 +21,10 @@ export default function KasbonLaporanPage() {
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <p className="text-xs font-bold uppercase tracking-widest text-blue-600">
-            Piutang &amp; Rekap Shift
+            Piutang &amp; Rekap Harian
           </p>
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-            {locked ? "Kasbon & Tutup Shift Kasir" : "Buku Kasbon & Laporan Toko"}
+            {locked ? "Kasbon & Rekap Setor Harian" : "Buku Kasbon & Laporan Toko"}
           </h1>
         </div>
         {locked && (
@@ -36,55 +36,29 @@ export default function KasbonLaporanPage() {
 
       <Tabs defaultValue="kasbon" className="mt-4">
         <TabsList
-          className={`grid h-12 w-full rounded-xl border border-slate-200 bg-slate-100 p-1 md:w-[600px] ${
+          className={`grid h-12 w-full rounded-xl border border-slate-200 bg-slate-100 p-1 md:w-[620px] ${
             locked ? "grid-cols-3" : "grid-cols-4"
           }`}
         >
-          <TabsTrigger
-            data-testid="tab-kasbon"
-            value="kasbon"
-            className="h-10 rounded-lg px-1 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-blue-700 data-[state=active]:shadow-2xs sm:text-sm"
-          >
+          <TabsTrigger data-testid="tab-kasbon" value="kasbon" className="h-10 rounded-lg px-1 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-blue-700 data-[state=active]:shadow-2xs sm:text-sm">
             Kasbon
           </TabsTrigger>
-          <TabsTrigger
-            data-testid="tab-pelanggan"
-            value="pelanggan"
-            className="h-10 rounded-lg px-1 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-blue-700 data-[state=active]:shadow-2xs sm:text-sm"
-          >
+          <TabsTrigger data-testid="tab-pelanggan" value="pelanggan" className="h-10 rounded-lg px-1 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-blue-700 data-[state=active]:shadow-2xs sm:text-sm">
             Pelanggan
           </TabsTrigger>
           {!locked && (
-            <TabsTrigger
-              data-testid="tab-laporan"
-              value="laporan"
-              className="h-10 rounded-lg px-1 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-blue-700 data-[state=active]:shadow-2xs sm:text-sm"
-            >
+            <TabsTrigger data-testid="tab-laporan" value="laporan" className="h-10 rounded-lg px-1 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-blue-700 data-[state=active]:shadow-2xs sm:text-sm">
               Laporan
             </TabsTrigger>
           )}
-          <TabsTrigger
-            data-testid="tab-tutup-kasir"
-            value="tutup"
-            className="h-10 rounded-lg px-1 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-blue-700 data-[state=active]:shadow-2xs sm:text-sm"
-          >
-            Tutup Kasir
+          <TabsTrigger data-testid="tab-tutup-kasir" value="tutup" className="h-10 rounded-lg px-1 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-blue-700 data-[state=active]:shadow-2xs sm:text-sm">
+            Rekap Harian
           </TabsTrigger>
         </TabsList>
-        <TabsContent value="kasbon" className="mt-4">
-          <KasbonTab />
-        </TabsContent>
-        <TabsContent value="pelanggan" className="mt-4">
-          <PelangganTab />
-        </TabsContent>
-        {!locked && (
-          <TabsContent value="laporan" className="mt-4">
-            <LaporanTab />
-          </TabsContent>
-        )}
-        <TabsContent value="tutup" className="mt-4">
-          <ClosingTab />
-        </TabsContent>
+        <TabsContent value="kasbon" className="mt-4"><KasbonTab /></TabsContent>
+        <TabsContent value="pelanggan" className="mt-4"><PelangganTab /></TabsContent>
+        {!locked && <TabsContent value="laporan" className="mt-4"><LaporanTab /></TabsContent>}
+        <TabsContent value="tutup" className="mt-4"><ClosingTab /></TabsContent>
       </Tabs>
     </div>
   );
