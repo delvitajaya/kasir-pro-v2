@@ -116,18 +116,17 @@ function buildStandardInvoiceHTML(sale, settings, autoSavePdf = false) {
 </body>
 </html>`;
 }
+
 export default function ReceiptModal({ sale, open, onOpenChange, onNew, onClose }) {
   const { settings } = useData();
   const [printing, setPrinting] = useState(false);
   const [waPromptOpen, setWaPromptOpen] = useState(false);
   const [waPhoneInput, setWaPhoneInput] = useState("");
-  const [attachPdfWithWa, setAttachPdfWithWa] = useState(false);
   const waInputRef = useRef(null);
 
   useEffect(() => {
     setWaPhoneInput(sale?.noHp || "");
     setWaPromptOpen(false);
-    setAttachPdfWithWa(false);
   }, [sale]);
 
   const isOpen = open !== undefined ? open : Boolean(sale);
@@ -146,7 +145,6 @@ export default function ReceiptModal({ sale, open, onOpenChange, onNew, onClose 
       window.print();
     }
   };
-
   const printBT = async () => {
     if (!sale) return;
     if (!navigator.bluetooth) {
@@ -181,7 +179,7 @@ export default function ReceiptModal({ sale, open, onOpenChange, onNew, onClose 
     win.document.close();
   };
 
-  const sendToWhatsappNumber = (rawPhone, withPdf = false) => {
+  const sendToWhatsappNumber = (rawPhone) => {
     if (!sale) return;
     const clean = String(rawPhone || "").replace(/\D/g, "");
     if (clean.length < 9) {
@@ -190,21 +188,16 @@ export default function ReceiptModal({ sale, open, onOpenChange, onNew, onClose 
       return;
     }
     const saleWithPhone = { ...sale, noHp: clean };
-    if (withPdf) {
-      openInvoiceWindow(true);
-      toast.info("Simpan file PDF-nya lalu lampirkan di chat WhatsApp yang terbuka.");
-    }
     window.open(waLink(clean, whatsappText(saleWithPhone, settings)), "_blank");
     setWaPromptOpen(false);
   };
 
-  const triggerWhatsappFlow = (withPdf = false) => {
+  const triggerWhatsappFlow = () => {
     if (!sale) return;
     const existing = String(waPhoneInput || sale.noHp || "").replace(/\D/g, "");
     if (existing.length >= 9) {
-      sendToWhatsappNumber(existing, withPdf);
+      sendToWhatsappNumber(existing);
     } else {
-      setAttachPdfWithWa(withPdf);
       setWaPromptOpen(true);
       setTimeout(() => waInputRef.current?.focus(), 60);
     }
@@ -244,10 +237,7 @@ export default function ReceiptModal({ sale, open, onOpenChange, onNew, onClose 
         actionRef.current.openInvoiceWindow(false);
       } else if (key === "w") {
         e.preventDefault();
-        actionRef.current.triggerWhatsappFlow(false);
-        } else if (key === "s") {
-        e.preventDefault();
-        actionRef.current.triggerWhatsappFlow(true);
+        actionRef.current.triggerWhatsappFlow();
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -287,7 +277,7 @@ export default function ReceiptModal({ sale, open, onOpenChange, onNew, onClose 
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              sendToWhatsappNumber(waPhoneInput, attachPdfWithWa);
+              sendToWhatsappNumber(waPhoneInput);
             }}
             className="space-y-2 rounded-2xl border border-emerald-200 bg-emerald-50/80 p-3"
           >
@@ -358,24 +348,14 @@ export default function ReceiptModal({ sale, open, onOpenChange, onNew, onClose 
             </Button>
           </div>
 
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <Button
-              type="button"
-              data-testid="receipt-whatsapp-button"
-              className="btn-press h-11 rounded-xl bg-[#25D366] text-xs font-extrabold text-white shadow-xs hover:bg-[#1fb857]"
-              onClick={() => triggerWhatsappFlow(false)}
-            >
-              <MessageCircle className="mr-1.5 h-4 w-4" /> Kirim Nota WA (W)
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className="btn-press h-11 rounded-xl border-emerald-300 bg-emerald-50/70 text-xs font-extrabold text-emerald-800 hover:bg-emerald-100"
-              onClick={() => triggerWhatsappFlow(true)}
-            >
-              <FileDown className="mr-1.5 h-4 w-4 text-emerald-700" /> WA + Unduh PDF (S)
-            </Button>
-          </div>
+          <Button
+            type="button"
+            data-testid="receipt-whatsapp-button"
+            className="btn-press h-11 w-full rounded-xl bg-[#25D366] text-xs font-extrabold text-white shadow-xs hover:bg-[#1fb857]"
+            onClick={() => triggerWhatsappFlow()}
+          >
+            <MessageCircle className="mr-1.5 h-4 w-4" /> Kirim Nota WA (W)
+          </Button>
 
           {(onNew || onClose) && (
             <Button
