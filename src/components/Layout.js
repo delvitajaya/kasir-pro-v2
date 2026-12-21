@@ -97,6 +97,7 @@ const ModeBadge = ({ username, dark = false }) => {
     </div>
   );
 };
+
 export default function Layout({ children }) {
   const { settings, refresh, loading, online, pending, flushOutbox } = useData();
   const [open, setOpen] = useState(false);
@@ -104,6 +105,7 @@ export default function Layout({ children }) {
   const acc = getSavedLicense();
   const activeUsername = settings.username || acc?.username || "";
   const isOnline = online !== false;
+  const storeLogo = settings.logoToko || "/icon-kasir.png";
 
   useEffect(() => {
     const syncLock = () => setLocked(isCashierMode());
@@ -119,7 +121,7 @@ export default function Layout({ children }) {
         <div className="rounded-2xl bg-slate-800/60 p-3.5 border border-slate-700/60">
           <div className="flex items-center gap-3">
             <img
-              src="/icon-kasir.png"
+              src={storeLogo}
               alt={settings.namaToko || "Logo Toko"}
               className="h-11 w-11 shrink-0 rounded-xl object-cover bg-white p-0.5 shadow-sm"
             />
@@ -134,7 +136,6 @@ export default function Layout({ children }) {
             </div>
           </div>
         </div>
-
         <div className="mt-6 px-2">
           <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
             Menu Utama
@@ -197,9 +198,9 @@ export default function Layout({ children }) {
       <header className="lg:hidden sticky top-0 z-30 flex items-center justify-between border-b border-slate-200/80 bg-white/90 px-4 py-2.5 backdrop-blur-md">
         <div className="flex items-center gap-2.5 min-w-0">
           <img
-            src="/icon-kasir.png"
+            src={storeLogo}
             alt={settings.namaToko || "Logo Toko"}
-            className="h-9 w-9 shrink-0 rounded-xl object-cover shadow-sm ring-1 ring-slate-200"
+            className="h-9 w-9 shrink-0 rounded-xl object-cover shadow-sm ring-1 ring-slate-200 bg-white"
           />
           <div className="min-w-0">
             <p
