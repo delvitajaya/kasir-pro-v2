@@ -199,6 +199,23 @@ export const DataProvider = ({ children }) => {
       setOnline(false);
       toast.warning("Mode Offline aktif — transaksi disimpan lokal.");
     };
+  // Perlindungan 1 & 2: Persistent Storage + Peringatan Tutup Tab jika masih ada antrean offline
+  useEffect(() => {
+    if (typeof navigator !== "undefined" && navigator.storage?.persist) {
+      navigator.storage.persist().catch(() => {});
+    }
+
+    const handleBeforeUnload = (e) => {
+      if (readOutbox(settingsRef.current).length > 0) {
+        e.preventDefault();
+        e.returnValue = "Masih ada transaksi offline yang belum tersinkron ke Cloud.";
+        return e.returnValue;
+      }
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, []);
 
     window.addEventListener("storage", onStorage);
     window.addEventListener("online", handleOnline);
