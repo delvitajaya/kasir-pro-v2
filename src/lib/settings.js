@@ -4,11 +4,10 @@ const KEY = "kasir_settings";
 
 export const JENIS_USAHA_OPTIONS = [
   { value: "otomotif", label: "Bengkel & Sparepart Otomotif" },
-  { value: "retail", label: "Toko Kelontong / Minimarket / Grosir" },
-  { value: "fnb", label: "Warung Makan / Cafe / Minuman" },
-  { value: "fashion", label: "Toko Pakaian / Aksesoris" },
-  { value: "elektronik", label: "Konter HP / Aksesoris / Elektronik" },
-  { value: "umum", label: "Usaha Retail Umum Lainnya" },
+  { value: "sembako", label: "Toko Sembako / Minimarket" },
+  { value: "kuliner", label: "Warung Makan / Cafe / Minuman" },
+  { value: "fashion", label: "Toko Pakaian / Hijab / Kosmetik" },
+  { value: "umum", label: "Toko Retail / Usaha Umum" },
 ];
 
 export const DEFAULT_SETTINGS = {
