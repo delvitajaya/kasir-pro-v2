@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats as F } from "html5-qrcode";
-import { CheckCircle2, Flashlight, FlashlightOff, Focus, Keyboard, Layers, Loader2 } from "lucide-react";
+import { CheckCircle2, Flashlight, FlashlightOff, Focus, Keyboard, Layers, Loader2, Lock } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "./ui/dialog";
 import { Input } from "./ui/input";
 import { Button } from "./ui/button";
 import { beep } from "../lib/beep";
 
 const FORMATS = [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.QR_CODE];
+const TARGET_FOCUS_METERS = 0.12; // 12 cm (rentang ideal 10-15 cm)
 
 function isValidBarcode(code) {
   const s = String(code || "").trim();
@@ -45,14 +46,33 @@ const Viewfinder = ({ onResult, continuous }) => {
   const [torchOn, setTorchOn] = useState(false);
   const [hasTorch, setHasTorch] = useState(false);
   const [digitalZoom, setDigitalZoom] = useState(false);
+  const [focusLocked, setFocusLocked] = useState(false);
+  const [supportsManualFocus, setSupportsManualFocus] = useState(false);
   const trackRef = useRef(null);
   const cb = useRef(onResult);
   const contRef = useRef(continuous);
   cb.current = onResult;
   contRef.current = continuous;
 
+  const applyMacroLock = async (track) => {
+    if (!track) return false;
+    const caps = track.getCapabilities ? track.getCapabilities() : {};
+    if (caps.focusMode && caps.focusMode.includes("manual") && caps.focusDistance) {
+      const minD = caps.focusDistance.min ?? 0.05;
+      const maxD = caps.focusDistance.max ?? 1.0;
+      const clampedDist = Math.min(Math.max(TARGET_FOCUS_METERS, minD), maxD);
+      try {
+        await track.applyConstraints({
+          advanced: [{ focusMode: "manual", focusDistance: clampedDist }],
+        });
+        setFocusLocked(true);
+        return true;
+      } catch {}
+    }
+    return false;
+  };
+
   useEffect(() => {
-    // Hapus cache ID kamera lama yang mungkin mengunci lensa buram
     try {
       localStorage.removeItem("kasir_fast_back_cam_id");
     } catch {}
@@ -74,7 +94,6 @@ const Viewfinder = ({ onResult, continuous }) => {
       const clean = String(text || "").trim();
       if (!clean || !isValidBarcode(clean)) return;
 
-      // Wajib terbaca 2x berturut-turut dengan angka identik agar anti-salah baca saat gerak
       if (clean === candidateCode) {
         candidateHits += 1;
       } else {
@@ -86,7 +105,7 @@ const Viewfinder = ({ onResult, continuous }) => {
       const now = Date.now();
       if (contRef.current) {
         if (clean === lastAcceptedCode && now - lastAcceptedTime < 1100) return;
-        if (now - lastAcceptedTime < 500) return;
+        if (now - lastTimeCheck(lastAcceptedTime, now)) return;
         lastAcceptedCode = clean;
         lastAcceptedTime = now;
         candidateCode = "";
@@ -100,6 +119,8 @@ const Viewfinder = ({ onResult, continuous }) => {
         cb.current(clean);
       }
     };
+
+    const lastTimeCheck = (last, now) => now - last < 500;
 
     const qrboxConfig = (vw, vh) => ({
       width: Math.min(280, Math.floor(vw * 0.82)),
@@ -132,19 +153,18 @@ const Viewfinder = ({ onResult, continuous }) => {
           const caps = track.getCapabilities ? track.getCapabilities() : {};
           if (caps.torch) setHasTorch(true);
 
-          const adv = [];
-          if (caps.focusMode && caps.focusMode.includes("continuous")) {
-            adv.push({ focusMode: "continuous" });
-          }
           if (caps.zoom && caps.zoom.max > caps.zoom.min) {
             const targetZoom = Math.min(Math.max(2, caps.zoom.min || 1), caps.zoom.max);
-            adv.push({ zoom: targetZoom });
+            track.applyConstraints({ advanced: [{ zoom: targetZoom }] }).catch(() => setDigitalZoom(true));
           } else {
             setDigitalZoom(true);
           }
 
-          if (adv.length > 0) {
-            track.applyConstraints({ advanced: adv }).catch(() => setDigitalZoom(true));
+          if (caps.focusMode && caps.focusMode.includes("manual") && caps.focusDistance) {
+            setSupportsManualFocus(true);
+            await applyMacroLock(track);
+          } else if (caps.focusMode && caps.focusMode.includes("continuous")) {
+            track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(() => {});
           }
         }
 
@@ -175,15 +195,26 @@ const Viewfinder = ({ onResult, continuous }) => {
     } catch {}
   };
 
-  const triggerRefocus = async () => {
+  const toggleFocusMode = async () => {
     const track = trackRef.current;
     if (!track) return;
-    try {
-      await track.applyConstraints({ advanced: [{ focusMode: "single-shot" }] });
-      setTimeout(() => {
-        track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(() => {});
-      }, 200);
-    } catch {}
+    if (supportsManualFocus) {
+      if (focusLocked) {
+        try {
+          await track.applyConstraints({ advanced: [{ focusMode: "continuous" }] });
+          setFocusLocked(false);
+        } catch {}
+      } else {
+        await applyMacroLock(track);
+      }
+    } else {
+      try {
+        await track.applyConstraints({ advanced: [{ focusMode: "single-shot" }] });
+        setTimeout(() => {
+          track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(() => {});
+        }, 200);
+      } catch {}
+    }
   };
 
   return (
@@ -198,7 +229,7 @@ const Viewfinder = ({ onResult, continuous }) => {
       <div
         id="barcode-reader"
         data-testid="barcode-reader"
-        onClick={triggerRefocus}
+        onClick={toggleFocusMode}
         className={`h-[210px] w-full cursor-pointer overflow-hidden [&_video]:!h-[210px] [&_video]:!w-full [&_video]:!object-cover ${
           ready ? "opacity-100" : "opacity-0"
         } ${digitalZoom ? "[&_video]:scale-150 [&_video]:origin-center" : ""}`}
@@ -207,7 +238,7 @@ const Viewfinder = ({ onResult, continuous }) => {
 
       {ready && !err && (
         <div className="absolute left-2.5 top-2.5 z-10 rounded-full bg-black/60 px-2.5 py-1 font-mono text-[11px] font-bold text-blue-200 backdrop-blur-sm">
-          Zoom 2.0x · Auto Fokus
+          {focusLocked ? "Kunci 12cm · 2.0x" : "Auto Fokus · 2.0x"}
         </div>
       )}
 
@@ -215,11 +246,14 @@ const Viewfinder = ({ onResult, continuous }) => {
         <div className="absolute right-2.5 top-2.5 z-10 flex gap-1.5">
           <button
             type="button"
-            onClick={triggerRefocus}
-            title="Fokus Ulang"
-            className="flex items-center gap-1 rounded-full bg-black/60 px-2.5 py-1.5 text-xs font-medium text-white backdrop-blur-sm active:scale-95"
+            onClick={toggleFocusMode}
+            title="Ubah Mode Fokus"
+            className={`flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-medium backdrop-blur-sm active:scale-95 ${
+              focusLocked ? "bg-emerald-500 text-slate-950 font-bold" : "bg-black/60 text-white"
+            }`}
           >
-            <Focus className="h-3.5 w-3.5" /> Fokus
+            {focusLocked ? <Lock className="h-3.5 w-3.5" /> : <Focus className="h-3.5 w-3.5" />}
+            {focusLocked ? "12cm" : "Auto"}
           </button>
           {hasTorch && (
             <button
@@ -305,8 +339,8 @@ export default function BarcodeScanner({
           </div>
           <DialogDescription className="text-xs">
             {continuous
-              ? "Sorot barang satu per satu — otomatis masuk keranjang."
-              : "Kamera otomatis pada Zoom 2.0x."}
+              ? "Arahkan barcode di jarak 10–15 cm — otomatis masuk keranjang."
+              : "Arahkan barcode di jarak 10–15 cm dari kamera."}
           </DialogDescription>
         </DialogHeader>
 
