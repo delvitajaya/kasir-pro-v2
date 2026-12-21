@@ -6,10 +6,14 @@ import { Input } from "./ui/input";
 import { Button } from "./ui/button";
 import { beep } from "../lib/beep";
 
-const FORMATS = [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.ITF, F.QR_CODE];
-const NATIVE_FORMATS = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf", "qr_code"];
+const FORMATS = [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.QR_CODE];
+const NATIVE_FORMATS = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "qr_code"];
+const CAM_CACHE_KEY = "kasir_fast_back_cam_id";
 
 async function pickMainBackCamera() {
+  const cachedCamId = localStorage.getItem(CAM_CACHE_KEY);
+  if (cachedCamId) return { deviceId: { exact: cachedCamId } };
+
   try {
     const devices = await Html5Qrcode.getCameras();
     if (!devices || devices.length === 0) return { facingMode: "environment" };
@@ -30,7 +34,8 @@ const Viewfinder = ({ onResult, continuous }) => {
   const [ready, setReady] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
   const [hasTorch, setHasTorch] = useState(false);
-  const [zoomLevel, setZoomLevel] = useState(1.5);
+  const [digitalZoom, setDigitalZoom] = useState(false);
+  const [zoomLevel, setZoomLevel] = useState(2.0);
   const trackRef = useRef(null);
   const cb = useRef(onResult);
   const contRef = useRef(continuous);
@@ -48,14 +53,14 @@ const Viewfinder = ({ onResult, continuous }) => {
     let lastCode = "";
     let lastTime = 0;
     let active = true;
-    let timerId = null;
+    let rafId = null;
 
     const handleDetected = (text) => {
       const clean = String(text || "").trim();
       if (!clean) return;
       const now = Date.now();
       if (contRef.current) {
-        if (clean === lastCode && now - lastTime < 1400) return;
+        if (clean === lastCode && now - lastTime < 1300) return;
         if (now - lastTime < 600) return;
         lastCode = clean;
         lastTime = now;
@@ -69,24 +74,33 @@ const Viewfinder = ({ onResult, continuous }) => {
       }
     };
 
+    const qrboxConfig = (vw, vh) => ({
+      width: Math.min(300, Math.floor(vw * 0.85)),
+      height: Math.min(130, Math.floor(vh * 0.6)),
+    });
+
     const run = async () => {
       const cameraConfig = await pickMainBackCamera();
       const scanConfig = {
-        fps: 15,
+        fps: 60,
+        qrbox: qrboxConfig,
         disableFlip: true,
         videoConstraints: {
           ...cameraConfig,
-          width: { ideal: 1920, min: 1280 },
-          height: { ideal: 1080, min: 720 },
+          width: { ideal: 1280, min: 720 },
+          height: { ideal: 720, min: 480 },
+          frameRate: { ideal: 60, min: 30 },
+          advanced: [{ zoom: 2, focusMode: "continuous" }],
         },
       };
 
       try {
         await scanner.start(cameraConfig, scanConfig, handleDetected, () => {});
       } catch {
+        localStorage.removeItem(CAM_CACHE_KEY);
         await scanner.start(
           { facingMode: "environment" },
-          { fps: 15, disableFlip: true },
+          { fps: 60, qrbox: qrboxConfig, disableFlip: true },
           handleDetected,
           () => {}
         );
@@ -98,20 +112,27 @@ const Viewfinder = ({ onResult, continuous }) => {
 
       if (track) {
         trackRef.current = track;
+        const settings = track.getSettings ? track.getSettings() : {};
+        if (settings.deviceId) {
+          localStorage.setItem(CAM_CACHE_KEY, settings.deviceId);
+        }
+
         const caps = track.getCapabilities ? track.getCapabilities() : {};
         if (caps.torch) setHasTorch(true);
 
-        const adv = [];
-        if (caps.focusMode && caps.focusMode.includes("continuous")) {
-          adv.push({ focusMode: "continuous" });
-        }
         if (caps.zoom && caps.zoom.max > caps.zoom.min) {
-          const targetZoom = Math.min(Math.max(1.5, caps.zoom.min || 1), caps.zoom.max);
-          adv.push({ zoom: targetZoom });
+          const targetZoom = Math.min(Math.max(2, caps.zoom.min || 1), caps.zoom.max);
           setZoomLevel(Number(targetZoom.toFixed(1)));
-        }
-        if (adv.length > 0) {
-          track.applyConstraints({ advanced: adv }).catch(() => {});
+          track
+            .applyConstraints({
+              advanced: [{ zoom: targetZoom, focusMode: "continuous" }],
+            })
+            .catch(() => setDigitalZoom(true));
+        } else {
+          setDigitalZoom(true);
+          if (caps.focusMode && caps.focusMode.includes("continuous")) {
+            track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(() => {});
+          }
         }
       }
 
@@ -120,15 +141,19 @@ const Viewfinder = ({ onResult, continuous }) => {
       if ("BarcodeDetector" in window && video) {
         try {
           const detector = new window.BarcodeDetector({ formats: NATIVE_FORMATS });
-          timerId = setInterval(async () => {
-            if (!active || video.readyState < 2) return;
-            try {
-              const codes = await detector.detect(video);
-              if (codes && codes.length > 0 && codes[0].rawValue) {
-                handleDetected(codes[0].rawValue);
-              }
-            } catch {}
-          }, 140);
+          const scanLoop = async () => {
+            if (!active) return;
+            if (video.readyState >= 2) {
+              try {
+                const codes = await detector.detect(video);
+                if (codes && codes.length > 0 && codes[0].rawValue) {
+                  handleDetected(codes[0].rawValue);
+                }
+              } catch {}
+            }
+            rafId = requestAnimationFrame(scanLoop);
+          };
+          rafId = requestAnimationFrame(scanLoop);
         } catch {}
       }
     };
@@ -137,7 +162,7 @@ const Viewfinder = ({ onResult, continuous }) => {
 
     return () => {
       active = false;
-      if (timerId) clearInterval(timerId);
+      if (rafId) cancelAnimationFrame(rafId);
       trackRef.current = null;
       started.then(() => {
         try {
@@ -148,6 +173,7 @@ const Viewfinder = ({ onResult, continuous }) => {
       });
     };
   }, []);
+
   const toggleTorch = async () => {
     const track = trackRef.current;
     if (!track) return;
@@ -165,16 +191,16 @@ const Viewfinder = ({ onResult, continuous }) => {
       await track.applyConstraints({ advanced: [{ focusMode: "single-shot" }] });
       setTimeout(() => {
         track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(() => {});
-      }, 250);
+      }, 200);
     } catch {}
   };
 
   return (
-    <div className="relative h-[240px] w-full overflow-hidden rounded-2xl bg-slate-900">
+    <div className="relative h-[220px] w-full overflow-hidden rounded-2xl bg-slate-900">
       {!ready && !err && (
-        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-slate-900 text-xs font-semibold text-pink-200">
-          <Loader2 className="h-6 w-6 animate-spin text-pink-400" />
-          <span>Membuka kamera HD...</span>
+        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-slate-900 text-xs font-semibold text-blue-200">
+          <Loader2 className="h-6 w-6 animate-spin text-blue-400" />
+          <span>Membuka kamera cepat...</span>
         </div>
       )}
 
@@ -182,15 +208,15 @@ const Viewfinder = ({ onResult, continuous }) => {
         id="barcode-reader"
         data-testid="barcode-reader"
         onClick={triggerRefocus}
-        className={`h-[240px] w-full cursor-pointer overflow-hidden [&_video]:!h-[240px] [&_video]:!w-full [&_video]:!object-cover ${
+        className={`h-[220px] w-full cursor-pointer overflow-hidden [&_video]:!h-[220px] [&_video]:!w-full [&_video]:!object-cover ${
           ready ? "opacity-100" : "opacity-0"
-        }`}
+        } ${digitalZoom ? "[&_video]:scale-150 [&_video]:origin-center" : ""}`}
       />
       {ready && !err && <div className="scan-laser pointer-events-none" />}
 
       {ready && !err && (
-        <div className="absolute left-2.5 top-2.5 z-10 rounded-full bg-black/60 px-2.5 py-1 font-mono text-[11px] font-bold text-pink-200 backdrop-blur-sm">
-          Full HD · Zoom {zoomLevel}x
+        <div className="absolute left-2.5 top-2.5 z-10 rounded-full bg-black/60 px-2.5 py-1 font-mono text-[11px] font-bold text-blue-200 backdrop-blur-sm">
+          Zoom {zoomLevel}x · HD
         </div>
       )}
 
@@ -228,7 +254,6 @@ const Viewfinder = ({ onResult, continuous }) => {
     </div>
   );
 };
-
 export default function BarcodeScanner({
   open,
   onOpenChange,
@@ -289,8 +314,8 @@ export default function BarcodeScanner({
           </div>
           <DialogDescription className="text-xs">
             {continuous
-              ? "Jaga jarak 15–25 cm dari barcode agar fokus tajam."
-              : "Jaga jarak 15–25 cm dari barcode (ketuk layar kamera untuk fokus ulang)."}
+              ? "Sorot barang satu per satu — otomatis masuk keranjang."
+              : "Kamera otomatis pada Zoom 2.0x (ketuk layar untuk fokus ulang)."}
           </DialogDescription>
         </DialogHeader>
 
