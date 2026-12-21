@@ -11,11 +11,15 @@ import {
   Lock,
   WifiOff,
   CloudUpload,
+  Award,
+  PlusCircle,
 } from "lucide-react";
 import { useData } from "../context/DataContext";
 import { getSavedLicense } from "../lib/license";
 import { isCashierMode } from "../lib/ownerLock";
 import SettingsDialog from "./SettingsDialog";
+
+const WHATSAPP_ADMIN = "6282283416753";
 
 const NAV_BASE = [
   { to: "/", label: "Kasir POS", short: "Kasir", icon: ScanBarcode, id: "kasir" },
@@ -37,7 +41,6 @@ const sidebarLinkCls = ({ isActive }) =>
       ? "bg-blue-600 text-white shadow-md shadow-blue-600/25"
       : "text-slate-300 hover:bg-slate-800/80 hover:text-white"
   }`;
-
 const ModeBadge = ({ username, dark = false }) => {
   const { pending, online, flushOutbox } = useData();
   const isOnline = online !== false;
@@ -97,7 +100,6 @@ const ModeBadge = ({ username, dark = false }) => {
     </div>
   );
 };
-
 export default function Layout({ children }) {
   const { settings, refresh, loading, online, pending, flushOutbox } = useData();
   const [open, setOpen] = useState(false);
@@ -106,6 +108,19 @@ export default function Layout({ children }) {
   const activeUsername = settings.username || acc?.username || "";
   const isOnline = online !== false;
   const storeLogo = settings.logoToko || "/icon-kasir.png";
+
+  const maxDev = acc?.maxDevices || 2;
+  const usedDev = acc?.usedDevices || 1;
+  const platformLabel =
+    acc?.allowedPlatform === "ANDROID"
+      ? "Android Only"
+      : acc?.allowedPlatform === "WINDOWS"
+      ? "Windows Only"
+      : "All-Platform";
+
+  const upgradeWaHref = `${["https://", "wa.me/"].join("")}${WHATSAPP_ADMIN}?text=${encodeURIComponent(
+    `Halo Admin KasirKu Pro, saya ingin tambah kuota device / upgrade lisensi permanen untuk akun toko @${activeUsername} (saat ini ${usedDev}/${maxDev} device - ${platformLabel}).`
+  )}`;
 
   useEffect(() => {
     const syncLock = () => setLocked(isCashierMode());
@@ -136,6 +151,7 @@ export default function Layout({ children }) {
             </div>
           </div>
         </div>
+
         <div className="mt-6 px-2">
           <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
             Menu Utama
@@ -156,8 +172,31 @@ export default function Layout({ children }) {
             </NavLink>
           ))}
         </nav>
-
         <div className="mt-auto space-y-1.5 pt-4 border-t border-slate-800">
+          {!acc?.demo && (
+            <div className="mb-2 rounded-xl border border-blue-500/20 bg-blue-950/50 p-2.5 text-[11px]">
+              <div className="flex items-center justify-between font-extrabold text-blue-300">
+                <span className="inline-flex items-center gap-1">
+                  <Award className="h-3.5 w-3.5 text-amber-400" /> Lisensi Permanen
+                </span>
+                <span className="rounded bg-blue-500/20 px-1.5 py-0.5 font-mono-code text-[10px] text-white">
+                  {usedDev}/{maxDev} Dev
+                </span>
+              </div>
+              <div className="mt-1.5 flex items-center justify-between text-[10px] text-slate-300">
+                <span>Paket: <b>{platformLabel}</b></span>
+                <a
+                  href={upgradeWaHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-0.5 font-extrabold text-emerald-400 hover:underline"
+                >
+                  <PlusCircle className="h-3 w-3" /> Upgrade
+                </a>
+              </div>
+            </div>
+          )}
+
           <div className="mb-2 flex items-center gap-2 rounded-xl bg-slate-800/40 px-3 py-2 text-xs text-slate-400">
             {locked ? (
               <>
