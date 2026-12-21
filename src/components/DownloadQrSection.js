@@ -16,20 +16,12 @@ export const LINK_DOWNLOAD_WINDOWS = [
 ].join("");
 
 const primaryQrUrl = (targetUrl) =>
-  [
-    "https://",
-    "https://qrserver.com",
-    "/v1/create-qr-code/?size=300x300&margin=8&data=",
-    encodeURIComponent(targetUrl),
-  ].join("");
+  `https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=8&data=${encodeURIComponent(
+    targetUrl
+  )}`;
 
 const backupQrUrl = (targetUrl) =>
-  [
-    "https://",
-    "quickchart.io",
-    "/qr?size=300&margin=2&text=",
-    encodeURIComponent(targetUrl),
-  ].join("");
+  `https://quickchart.io/qr?size=300&margin=2&text=${encodeURIComponent(targetUrl)}`;
 
 export default function DownloadQrSection({ compact = false }) {
   const [zoomItem, setZoomItem] = useState(null);
@@ -59,7 +51,6 @@ export default function DownloadQrSection({ compact = false }) {
       e.currentTarget.src = backupQrUrl(targetUrl);
     }
   };
-
   return (
     <div className="space-y-2.5">
       <div className="flex items-center justify-between">
