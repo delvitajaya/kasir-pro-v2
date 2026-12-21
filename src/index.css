@@ -37,7 +37,6 @@
   }
 }
 
-/* Angka nominal sejajar rapi (tabular numbers) */
 .font-num {
   font-variant-numeric: tabular-nums;
 }
@@ -46,64 +45,6 @@
   font-family: 'JetBrains Mono', monospace;
 }
 
-/* Custom Scrollbar Halus */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 9999px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
-}
-
-/* Sembunyikan scrollbar untuk bar kategori horizontal */
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-/* Utilitas komponen modern */
-.btn-press {
-  @apply transition-all duration-150 active:scale-[0.97];
-}
-
-.card-modern {
-  @apply bg-white rounded-2xl border border-slate-200/80 shadow-sm;
-}
-
-/* Garis laser merah scanner barcode */
-.scan-laser {
-  position: absolute;
-  left: 10%;
-  right: 10%;
-  height: 2px;
-  background: #ef4444;
-  box-shadow: 0 0 8px 2px rgba(239, 68, 68, 0.85);
-  animation: laser-sweep 1.8s ease-in-out infinite;
-  z-index: 15;
-}
-
-@keyframes laser-sweep {
-  0%, 100% {
-    top: 28%;
-  }
-  50% {
-    top: 72%;
-  }
-}
-/* Custom Scrollbar Modern & Tipis */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -122,7 +63,15 @@
   background: rgba(100, 116, 139, 0.7);
 }
 
-/* Efek Sentuh Tombol & Kartu */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 .btn-press {
   transition: transform 0.12s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.15s ease, background-color 0.15s ease;
 }
@@ -131,10 +80,29 @@
   transform: scale(0.97);
 }
 
-/* Kartu Modern dengan Bayangan Halus */
 .card-modern {
   border-radius: 1rem;
   border: 1px solid rgba(226, 232, 240, 0.9);
   background-color: #ffffff;
   box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 1px 2px -1px rgba(15, 23, 42, 0.02);
+}
+
+.scan-laser {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  height: 2px;
+  background: #ef4444;
+  box-shadow: 0 0 8px 2px rgba(239, 68, 68, 0.85);
+  animation: laser-sweep 1.8s ease-in-out infinite;
+  z-index: 15;
+}
+
+@keyframes laser-sweep {
+  0%, 100% {
+    top: 28%;
+  }
+  50% {
+    top: 72%;
+  }
 }
