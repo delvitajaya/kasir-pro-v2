@@ -1,4 +1,3 @@
-import { loadDemo, demoAction } from "./demo";
 import { loadSettings, saveSettings } from "./settings";
 import { CENTRAL_SERVER_URL, getSavedLicense } from "./license";
 
@@ -130,9 +129,6 @@ const getActiveUsername = (settings) => {
 };
 
 export const fetchAll = async (settings) => {
-  if (settings?.demo) {
-    return normalize(loadDemo());
-  }
   const username = getActiveUsername(settings);
   if (!username) {
     return normalize({
@@ -158,9 +154,6 @@ export const fetchAll = async (settings) => {
 };
 
 export const postAction = async (settings, action, data, extra = {}) => {
-  if (settings?.demo) {
-    return demoAction(action, data);
-  }
   const username = getActiveUsername(settings);
   if (!username) throw new Error("Sesi akun toko tidak ditemukan. Silakan login ulang.");
   const payload = JSON.stringify({ username, action, data, ...extra });
