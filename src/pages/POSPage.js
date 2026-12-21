@@ -12,6 +12,10 @@ import {
   Tag,
   Store,
   Trash2,
+  Wifi,
+  WifiOff,
+  Lock,
+  CheckCircle2,
 } from "lucide-react";
 import { Input } from "../components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "../components/ui/sheet";
@@ -26,6 +30,7 @@ import ReceiptModal from "../components/ReceiptModal";
 import ProductTile from "../components/pos/ProductTile";
 import CartList from "../components/pos/CartList";
 import PaymentPanel from "../components/pos/PaymentPanel";
+import CloseShiftModal from "../components/pos/CloseShiftModal";
 import { loadCategories, getSecondPriceLabel } from "../lib/categories";
 import CategoryManagerDialog from "../components/CategoryManagerDialog";
 
@@ -66,11 +71,20 @@ const buildSale = (cart, total, pay, mode) => {
     jatuhTempo: kasbon ? pay.tempo || addDaysISO(14) : "",
   };
 };
-
 export default function POSPage() {
-  const { produk, penjualan = [], settings, act, loading } = useData();
+  const {
+    produk,
+    penjualan = [],
+    keuangan = [],
+    settings,
+    act,
+    loading,
+    online = true,
+    pending = 0,
+  } = useData();
   const locked = isCashierMode();
   const searchInputRef = useRef(null);
+  const isOtomotif = (settings?.jenisUsaha || "otomotif") === "otomotif";
   const secondPriceLabel = getSecondPriceLabel(settings?.jenisUsaha);
 
   const todayStats = useMemo(() => {
@@ -102,6 +116,7 @@ export default function POSPage() {
   const [saving, setSaving] = useState(false);
   const [sale, setSale] = useState(null);
   const [catOpen, setCatOpen] = useState(false);
+  const [shiftOpen, setShiftOpen] = useState(false);
   const [categories, setCategories] = useState(() => loadCategories(produk));
 
   const total = cart.reduce((a, i) => a + i.qty * i.hargaJual, 0);
@@ -109,30 +124,29 @@ export default function POSPage() {
   const totalGrosir = cart.reduce((a, i) => a + i.qty * priceOf(i, "Bengkel"), 0);
   const count = cart.reduce((a, i) => a + i.qty, 0);
   const mobilList = useMemo(() => {
+    if (!isOtomotif) return ["Semua"];
     const set = new Set(
       produk
         .flatMap((p) => tipeList(p.tipeMobil))
         .filter((t) => t.toLowerCase() !== "universal")
     );
     return ["Semua", ...Array.from(set).sort()];
-  }, [produk]);
+  }, [produk, isOtomotif]);
 
   const list = useMemo(() => {
     const s = q.toLowerCase().trim();
     return produk.filter(
       (p) =>
         (kat === "Semua" || p.kategori === kat) &&
-        cocokMobil(p, mobil) &&
+        (!isOtomotif || cocokMobil(p, mobil)) &&
         (!s ||
           p.namaProduk.toLowerCase().includes(s) ||
           p.barcode.includes(s) ||
           p.tipeMobil.toLowerCase().includes(s) ||
-          p.nomorPart
-            .toLowerCase()
-            .replace(/[\s-]/g, "")
-            .includes(s.replace(/[\s-]/g, "")))
+          p.nomorPart.toLowerCase().replace(/[\s-]/g, "").includes(s.replace(/[\s-]/g, "")))
     );
-  }, [produk, q, kat, mobil]);
+  }, [produk, q, kat, mobil, isOtomotif]);
+
   const setMode = (m) => {
     setModeState(m);
     setCart((c) => c.map((i) => ({ ...i, hargaJual: priceOf(i, m) })));
@@ -168,7 +182,6 @@ export default function POSPage() {
       )
     );
   };
-
   const remove = (barcode) => setCart(cart.filter((i) => i.barcode !== barcode));
 
   const byBarcode = (code) => {
@@ -180,17 +193,14 @@ export default function POSPage() {
 
   const focusToPayment = () => {
     if (!cart.length) return;
-    if (!desktop) {
-      setSheet(true);
-    }
+    if (!desktop) setSheet(true);
     setTimeout(() => {
       const cashEl = document.querySelector('[data-testid="cash-received-input"]');
       if (cashEl) {
         cashEl.focus();
         cashEl.select();
       } else {
-        const submitEl = document.querySelector('[data-testid="checkout-submit-button"]');
-        submitEl?.focus();
+        document.querySelector('[data-testid="checkout-submit-button"]')?.focus();
       }
     }, 60);
   };
@@ -272,47 +282,18 @@ export default function POSPage() {
         q: searchQuery,
       } = scanRef.current;
 
-      if (e.key === "F2") {
-        e.preventDefault();
-        searchInputRef.current?.focus();
-        searchInputRef.current?.select();
-        return;
-      }
-      if (e.key === "F4") {
-        e.preventDefault();
-        const el = document.querySelector('[data-testid="cash-received-input"]');
-        el?.focus();
-        el?.select();
-        return;
-      }
-      if (e.key === "F7") {
-        e.preventDefault();
-        document.querySelector('[data-testid="cash-quick-exact"]')?.click();
-        return;
-      }
-      if (e.key === "F8") {
-        e.preventDefault();
-        document.querySelector('[data-testid="checkout-submit-button"]')?.click();
-        return;
-      }
-      if (e.key === "F9") {
-        e.preventDefault();
-        openDrawer();
-        return;
-      }
-      if ((e.key === "Escape" || e.key === "Enter") && modalSale) {
-        e.preventDefault();
-        resetTrx();
-        return;
-      }
-
+      if (e.key === "F2") { e.preventDefault(); searchInputRef.current?.focus(); searchInputRef.current?.select(); return; }
+      if (e.key === "F4") { e.preventDefault(); const el = document.querySelector('[data-testid="cash-received-input"]'); el?.focus(); el?.select(); return; }
+      if (e.key === "F7") { e.preventDefault(); document.querySelector('[data-testid="cash-quick-exact"]')?.click(); return; }
+      if (e.key === "F8") { e.preventDefault(); document.querySelector('[data-testid="checkout-submit-button"]')?.click(); return; }
+      if (e.key === "F9") { e.preventDefault(); openDrawer(); return; }
+      if ((e.key === "Escape" || e.key === "Enter") && modalSale) { e.preventDefault(); resetTrx(); return; }
       if (modalScan || modalSale) return;
 
       const tag = (e.target?.tagName || "").toLowerCase();
       const isInput = tag === "input" || tag === "textarea" || tag === "select";
       const isSearchBox = e.target === searchInputRef.current;
       const now = Date.now();
-
       if (now - lastTime > 80) buffer = "";
       lastTime = now;
 
@@ -322,29 +303,19 @@ export default function POSPage() {
           e.stopPropagation();
           const code = buffer;
           buffer = "";
-
-          if (isSearchBox) {
-            setQ("");
-          } else if (isInput && e.target.value?.endsWith(code)) {
-            const nativeSetter = Object.getOwnPropertyDescriptor(
-              window.HTMLInputElement.prototype,
-              "value"
-            )?.set;
+          if (isSearchBox) setQ("");
+          else if (isInput && e.target.value?.endsWith(code)) {
+            const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set;
             const cleanedVal = e.target.value.slice(0, -code.length);
-            if (nativeSetter) {
-              nativeSetter.call(e.target, cleanedVal);
-            } else {
-              e.target.value = cleanedVal;
-            }
+            if (nativeSetter) nativeSetter.call(e.target, cleanedVal);
+            else e.target.value = cleanedVal;
             e.target.dispatchEvent(new Event("input", { bubbles: true }));
           }
-
           beep();
           handleScan(code);
           return;
         }
         buffer = "";
-
         if (!isInput && cartLen > 0 && !searchQuery.trim()) {
           e.preventDefault();
           goPay();
@@ -352,16 +323,12 @@ export default function POSPage() {
         }
         return;
       }
-
-      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        buffer += e.key;
-      }
+      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) buffer += e.key;
     };
 
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, []);
-
   const checkout = async () => {
     if (!cart.length) return toast.error("Keranjang kosong");
     if (pay.metode === "Tunai" && (!pay.uang || pay.uang <= 0))
@@ -372,6 +339,7 @@ export default function POSPage() {
       return toast.error("Nama Pelanggan wajib diisi untuk Kasbon");
     if (pay.metode === "Kasbon" && pay.dp > total)
       return toast.error("DP tidak boleh melebihi total");
+
     const data = buildSale(cart, total, pay, mode);
     setSaving(true);
     try {
@@ -379,8 +347,6 @@ export default function POSPage() {
       toast.success("Transaksi berhasil disimpan");
       setSheet(false);
       setSale(data);
-
-      // Buka laci otomatis jika metode Tunai / Kasbon ber-DP
       if (pay.metode === "Tunai" || (pay.metode === "Kasbon" && Number(pay.dp) > 0)) {
         openCashDrawer().catch(() => {});
       }
@@ -393,6 +359,18 @@ export default function POSPage() {
 
   const cartPanel = (
     <div className="space-y-4">
+      <div className="rounded-2xl border border-blue-200 bg-gradient-to-br from-slate-900 to-blue-950 p-4 text-white shadow-sm">
+        <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-blue-300">
+          <span>Total Tagihan ({count} Item)</span>
+          <span className="rounded bg-blue-500/20 px-2 py-0.5 text-[10px] text-blue-200">
+            {mode === "Umum" ? "Harga Umum" : secondPriceLabel}
+          </span>
+        </div>
+        <p className="mt-1 font-mono-code text-3xl font-extrabold tracking-tight text-white">
+          {rupiah(total)}
+        </p>
+      </div>
+
       <CartList cart={cart} setQty={setQty} setPrice={setPrice} remove={remove} />
 
       <div className="space-y-1.5">
@@ -451,58 +429,38 @@ export default function POSPage() {
   return (
     <div className="lg:grid lg:grid-cols-[1fr_410px]">
       <section className="px-4 pt-4 pb-28 lg:px-7 lg:pt-6 lg:pb-8">
-        <div className="mb-4 hidden items-center justify-between lg:flex">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-blue-600">
-              Kasir Point of Sale
-            </p>
-            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
-              Siap Melayani Transaksi
-            </h1>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-slate-500">
-            <span className="rounded-md border border-slate-200 bg-white px-2 py-1 font-mono-code font-bold text-slate-700">
-              F2 Cari
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-2xs">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-extrabold ${online ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
+              {online ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
+              {online ? (pending > 0 ? `Sync (${pending})` : "Cloud Online") : `Offline (${pending})`}
             </span>
-            <span className="rounded-md border border-slate-200 bg-white px-2 py-1 font-mono-code font-bold text-slate-700">
-              Enter Lanjut Bayar
-            </span>
-            <span className="rounded-md border border-slate-200 bg-white px-2 py-1 font-mono-code font-bold text-slate-700">
-              F7 Pas
-            </span>
-            <span className="rounded-md border border-slate-200 bg-white px-2 py-1 font-mono-code font-bold text-slate-700">
-              F9 Laci
+            <span className="hidden items-center gap-1 rounded-full bg-blue-50 px-2.5 py-1 font-bold text-blue-700 sm:inline-flex">
+              <CheckCircle2 className="h-3.5 w-3.5" /> Scanner Siap
             </span>
           </div>
+          <button
+            type="button"
+            onClick={() => setShiftOpen(true)}
+            className="btn-press inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-extrabold text-white shadow-2xs hover:bg-rose-700"
+          >
+            <Lock className="h-3.5 w-3.5" /> Tutup Kasir
+          </button>
         </div>
 
         {!locked && (
           <div className="mb-4 grid grid-cols-3 gap-2.5">
             <div className="card-modern px-3.5 py-2.5">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Omzet Hari Ini
-              </p>
-              <p className="mt-0.5 truncate font-mono-code text-sm font-extrabold text-blue-700 sm:text-base">
-                {rupiah(todayStats.omzet)}
-              </p>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Omzet Hari Ini</p>
+              <p className="mt-0.5 truncate font-mono-code text-sm font-extrabold text-blue-700 sm:text-base">{rupiah(todayStats.omzet)}</p>
             </div>
             <div className="card-modern px-3.5 py-2.5">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Transaksi
-              </p>
-              <p className="mt-0.5 font-mono-code text-sm font-extrabold text-slate-900 sm:text-base">
-                {todayStats.trx}{" "}
-                <span className="font-sans text-[11px] font-semibold text-slate-400">nota</span>
-              </p>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Transaksi</p>
+              <p className="mt-0.5 font-mono-code text-sm font-extrabold text-slate-900 sm:text-base">{todayStats.trx} <span className="font-sans text-[11px] font-semibold text-slate-400">nota</span></p>
             </div>
             <div className="card-modern px-3.5 py-2.5">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Terjual
-              </p>
-              <p className="mt-0.5 font-mono-code text-sm font-extrabold text-slate-900 sm:text-base">
-                {todayStats.items}{" "}
-                <span className="font-sans text-[11px] font-semibold text-slate-400">item</span>
-              </p>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Terjual</p>
+              <p className="mt-0.5 font-mono-code text-sm font-extrabold text-slate-900 sm:text-base">{todayStats.items} <span className="font-sans text-[11px] font-semibold text-slate-400">item</span></p>
             </div>
           </div>
         )}
@@ -519,118 +477,55 @@ export default function POSPage() {
               placeholder="Cari / Scan produk · Enter kosong = Lanjut Bayar..."
             />
           </form>
-          <button
-            type="button"
-            onClick={triggerDrawer}
-            title="Buka Laci Kasir (F9)"
-            className="btn-press hidden h-12 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-extrabold text-slate-700 shadow-2xs hover:bg-slate-50 lg:flex"
-          >
+          <button type="button" onClick={triggerDrawer} title="Buka Laci Kasir (F9)" className="btn-press hidden h-12 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-extrabold text-slate-700 shadow-2xs hover:bg-slate-50 lg:flex">
             <Vault className="h-4 w-4 text-blue-600" /> Laci
           </button>
-          <button
-            type="button"
-            data-testid="pos-scan-button"
-            onClick={() => setScan(true)}
-            className="btn-press flex h-12 items-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white shadow-sm hover:bg-slate-800"
-          >
-            <ScanLine className="h-5 w-5 text-blue-400" />
-            <span className="hidden sm:inline">Scan</span>
+          <button type="button" data-testid="pos-scan-button" onClick={() => setScan(true)} className="btn-press flex h-12 items-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white shadow-sm hover:bg-slate-800">
+            <ScanLine className="h-5 w-5 text-blue-400" /><span className="hidden sm:inline">Scan</span>
           </button>
         </div>
 
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
           {["Semua", ...categories].map((k) => (
-            <button
-              type="button"
-              key={k}
-              data-testid={`category-filter-${slug(k)}`}
-              onClick={() => setKat(k)}
-              className={`btn-press rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all ${
-                kat === k
-                  ? "border-blue-600 bg-blue-600 text-white shadow-2xs"
-                  : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900"
-              }`}
-            >
-              {k}
-            </button>
+            <button key={k} type="button" data-testid={`category-filter-${slug(k)}`} onClick={() => setKat(k)} className={`btn-press rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all ${kat === k ? "border-blue-600 bg-blue-600 text-white shadow-2xs" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900"}`}>{k}</button>
           ))}
-          <button
-            type="button"
-            onClick={() => setCatOpen(true)}
-            className="btn-press inline-flex items-center gap-1 rounded-full border border-dashed border-blue-400 bg-blue-50/70 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-100"
-          >
+          <button type="button" onClick={() => setCatOpen(true)} className="btn-press inline-flex items-center gap-1 rounded-full border border-dashed border-blue-400 bg-blue-50/70 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-100">
             <Settings2 className="h-3.5 w-3.5" /> Atur Kategori
           </button>
         </div>
 
-        {mobilList.length > 1 && (
+        {isOtomotif && mobilList.length > 1 && (
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
             <Car className="h-4 w-4 shrink-0 text-blue-600" />
             {mobilList.map((m) => (
-              <button
-                type="button"
-                key={m}
-                data-testid={`vehicle-filter-${slug(m)}`}
-                onClick={() => setMobil(m)}
-                className={`btn-press rounded-full border px-3 py-1 text-xs font-bold transition-all ${
-                  mobil === m
-                    ? "border-slate-900 bg-slate-900 text-white"
-                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
-                }`}
-              >
-                {m === "Semua" ? "Semua Tipe" : m}
-              </button>
+              <button key={m} type="button" data-testid={`vehicle-filter-${slug(m)}`} onClick={() => setMobil(m)} className={`btn-press rounded-full border px-3 py-1 text-xs font-bold transition-all ${mobil === m ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"}`}>{m === "Semua" ? "Semua Tipe" : m}</button>
             ))}
           </div>
         )}
 
-        <div
-          data-testid="pos-product-grid"
-          className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4"
-        >
+        <div data-testid="pos-product-grid" className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
           {list.map((p) => (
-            <ProductTile
-              key={p.barcode}
-              p={p}
-              mode={mode}
-              inCart={cart.find((i) => i.barcode === p.barcode)?.qty}
-              onAdd={add}
-            />
+            <ProductTile key={p.barcode} p={p} mode={mode} inCart={cart.find((i) => i.barcode === p.barcode)?.qty} onAdd={add} />
           ))}
         </div>
 
         {!list.length && (
-          <div
-            data-testid="pos-empty-state"
-            className="card-modern mt-4 py-14 text-center text-sm text-slate-500"
-          >
-            {loading
-              ? "Memuat daftar produk..."
-              : produk.length
-              ? "Produk tidak ditemukan dengan kata kunci tersebut."
-              : "Belum ada produk. Tambahkan di menu Stok & Produk."}
+          <div data-testid="pos-empty-state" className="card-modern mt-4 py-14 text-center text-sm text-slate-500">
+            {loading ? "Memuat daftar produk..." : produk.length ? "Produk tidak ditemukan dengan kata kunci tersebut." : "Belum ada produk. Tambahkan di menu Stok & Produk."}
           </div>
         )}
       </section>
+
       {desktop ? (
-        <aside
-          data-testid="cart-panel"
-          className="sticky top-0 h-screen overflow-y-auto border-l border-slate-200 bg-white p-5 shadow-xs"
-        >
+        <aside data-testid="cart-panel" className="sticky top-0 h-screen overflow-y-auto border-l border-slate-200 bg-white p-5 shadow-xs">
           <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-3">
             <h2 className="flex items-center gap-2 text-base font-extrabold text-slate-900">
               <ShoppingCart className="h-5 w-5 text-blue-600" />
               <span>Keranjang</span>
-              <span className="rounded-full bg-blue-50 px-2 py-0.5 font-mono-code text-xs font-extrabold text-blue-700">
-                {count}
-              </span>
+              <span className="rounded-full bg-blue-50 px-2 py-0.5 font-mono-code text-xs font-extrabold text-blue-700">{count}</span>
             </h2>
             {cart.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setCart([])}
-                className="inline-flex items-center gap-1 text-xs font-bold text-slate-400 hover:text-rose-600"
-              >
+              <button type="button" onClick={() => setCart([])} className="inline-flex items-center gap-1 text-xs font-bold text-slate-400 hover:text-rose-600">
                 <Trash2 className="h-3.5 w-3.5" /> Kosongkan
               </button>
             )}
@@ -639,38 +534,16 @@ export default function POSPage() {
         </aside>
       ) : (
         <>
-          <button
-            type="button"
-            data-testid="mobile-cart-bar"
-            onClick={() => setSheet(true)}
-            className="btn-press fixed inset-x-3 bottom-[74px] z-30 flex items-center justify-between rounded-2xl bg-blue-600 px-4 py-3.5 text-white shadow-lg shadow-blue-900/25"
-          >
-            <span className="flex items-center gap-2 text-sm font-extrabold">
-              <ShoppingCart className="h-5 w-5" />
-              <span>{count} item dipilih</span>
-            </span>
-            <span className="flex items-center gap-1 font-mono-code text-base font-extrabold">
-              {rupiah(total)} <ChevronUp className="h-4 w-4" />
-            </span>
+          <button type="button" data-testid="mobile-cart-bar" onClick={() => setSheet(true)} className="btn-press fixed inset-x-3 bottom-[74px] z-30 flex items-center justify-between rounded-2xl bg-blue-600 px-4 py-3.5 text-white shadow-lg shadow-blue-900/25">
+            <span className="flex items-center gap-2 text-sm font-extrabold"><ShoppingCart className="h-5 w-5" /><span>{count} item dipilih</span></span>
+            <span className="flex items-center gap-1 font-mono-code text-base font-extrabold">{rupiah(total)} <ChevronUp className="h-4 w-4" /></span>
           </button>
           <Sheet open={sheet} onOpenChange={setSheet}>
-            <SheetContent
-              side="bottom"
-              data-testid="cart-sheet"
-              className="max-h-[90vh] overflow-y-auto rounded-t-3xl"
-            >
+            <SheetContent side="bottom" data-testid="cart-sheet" className="max-h-[90vh] overflow-y-auto rounded-t-3xl">
               <SheetHeader>
                 <SheetTitle className="flex items-center justify-between text-left font-extrabold">
                   <span>Keranjang Belanja ({count})</span>
-                  {cart.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setCart([])}
-                      className="text-xs font-bold text-rose-600"
-                    >
-                      Kosongkan
-                    </button>
-                  )}
+                  {cart.length > 0 && <button type="button" onClick={() => setCart([])} className="text-xs font-bold text-rose-600">Kosongkan</button>}
                 </SheetTitle>
               </SheetHeader>
               <div className="mt-3">{cartPanel}</div>
@@ -679,23 +552,10 @@ export default function POSPage() {
         </>
       )}
 
-      <BarcodeScanner
-        open={scan}
-        onOpenChange={setScan}
-        onResult={byBarcode}
-        title="Scan Barcode Produk"
-        allowContinuous
-      />
+      <BarcodeScanner open={scan} onOpenChange={setScan} onResult={byBarcode} title="Scan Barcode Produk" allowContinuous />
       <ReceiptModal sale={sale} onClose={newTrx} />
-      <CategoryManagerDialog
-        open={catOpen}
-        onOpenChange={setCatOpen}
-        produk={produk}
-        onChanged={(next) => {
-          setCategories(next);
-          if (kat !== "Semua" && !next.includes(kat)) setKat("Semua");
-        }}
-      />
+      <CloseShiftModal open={shiftOpen} onOpenChange={setShiftOpen} penjualan={penjualan} keuangan={keuangan} onSave={(entry) => act("createFinance", entry)} />
+      <CategoryManagerDialog open={catOpen} onOpenChange={setCatOpen} produk={produk} onChanged={(next) => { setCategories(next); if (kat !== "Semua" && !next.includes(kat)) setKat("Semua"); }} />
     </div>
   );
 }
