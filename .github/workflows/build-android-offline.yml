@@ -26,6 +26,8 @@ jobs:
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
 
       - name: Build Aplikasi Web React
+        env:
+          CI: false
         run: |
           yarn install
           yarn build
@@ -40,7 +42,26 @@ jobs:
           npm install @capacitor/core @capacitor/cli @capacitor/android
           npx cap init "KasirKu Pro" "com.kasirku.pro" --web-dir=www
           npx cap add android
+
           python3 -c '
+          manifest_path = "android/app/src/main/AndroidManifest.xml"
+          with open(manifest_path, "r") as f:
+            content = f.read()
+          perms = """
+              <uses-permission android:name="android.permission.CAMERA" />
+              <uses-feature android:name="android.hardware.camera" android:required="false" />
+              <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+              <uses-permission android:name="android.permission.BLUETOOTH" />
+              <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+              <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+              <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+          """
+          if "android.permission.CAMERA" not in content:
+            content = content.replace("<application", perms + "\n    <application", 1)
+          with open(manifest_path, "w") as f:
+            f.write(content)
+
           from PIL import Image
           img = Image.open("../public/icon-kasir.png").convert("RGBA")
           sizes = {"mipmap-mdpi": 48, "mipmap-hdpi": 72, "mipmap-xhdpi": 96, "mipmap-xxhdpi": 144, "mipmap-xxxhdpi": 192}
