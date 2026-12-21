@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { MessageCircle, Lock } from "lucide-react";
+import { MessageCircle, Lock, History, Bluetooth, Smartphone } from "lucide-react";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Button } from "../ui/button";
 import { useData } from "../../context/DataContext";
 import { rupiah, todayISO, tglID, waLink, waNumber } from "../../lib/format";
+import { printBluetooth, printRawBT } from "../../lib/receipt";
 
 const KEY = (d) => `kasir_closing_${d}`;
 const toNum = (v) => Number(String(v).replace(/\D/g, "")) || 0;
@@ -27,7 +28,7 @@ const MoneyInput = ({ testid, label, value, onChange }) => (
 );
 
 export default function ClosingTab() {
-  const { penjualan, kasbon, pembelian, settings, setSettings } = useData();
+  const { penjualan, kasbon, pembelian, keuangan = [], settings, setSettings } = useData();
   const [tgl, setTgl] = useState(todayISO());
   const [f, setF] = useState({ modalAwal: 0, pengeluaran: 0, uangFisik: 0, catatan: "" });
   const [owner, setOwner] = useState(settings.noPemilik || "");
@@ -35,12 +36,16 @@ export default function ClosingTab() {
   useEffect(() => {
     setF({ modalAwal: 0, pengeluaran: 0, uangFisik: 0, uangFisikDiisi: false, catatan: "", ...JSON.parse(localStorage.getItem(KEY(tgl)) || "{}") });
   }, [tgl]);
+
   const set = (k) => (v) => {
     const next = { ...f, [k]: v };
     setF(next);
     localStorage.setItem(KEY(tgl), JSON.stringify(next));
   };
 
+  const shiftLogs = keuangan.filter(
+    (k) => k.kategori === "Rekap Tutup Shift" && (onDate(k.tanggal, tgl) || String(k.tanggal || "").slice(0, 10) === tgl)
+  );
   const sales = penjualan.filter((s) => onDate(s.tanggal, tgl));
   const by = (m) => sumBy(sales.filter((s) => s.metodeBayar === m), (s) => s.total);
   const ks = sales.filter((s) => s.metodeBayar === "Kasbon");
@@ -71,6 +76,27 @@ export default function ClosingTab() {
     window.open(waLink(owner, msg), "_blank");
   };
 
+  const printShiftLog = async (log, viaRawBt = false) => {
+    const text = [
+      (settings.namaToko || "KASIRKU PRO").toUpperCase(),
+      "REKAP TUTUP SHIFT KASIR",
+      "--------------------------------",
+      `Tanggal: ${tglID(tgl)}`,
+      `Aktual Laci: ${rupiah(log.nominal)}`,
+      log.catatan || "",
+      "--------------------------------\n\n\n",
+    ].join("\n");
+    const bytes = new TextEncoder().encode(text);
+    try {
+      if (viaRawBt) printRawBT(bytes);
+      else {
+        await printBluetooth(bytes);
+        toast.success("Struk shift dicetak");
+      }
+    } catch (e) {
+      toast.error("Gagal cetak: " + (e?.message || e));
+    }
+  };
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -80,6 +106,33 @@ export default function ClosingTab() {
         </div>
         <p className="text-sm text-slate-500"><b data-testid="closing-trx-count">{sales.length}</b> transaksi · omzet <b data-testid="closing-revenue" className="font-mono text-slate-900">{rupiah(omzet)}</b> · laba <b className="font-mono text-slate-900">{rupiah(laba)}</b></p>
       </div>
+
+      {shiftLogs.length > 0 && (
+        <div className="space-y-2 rounded-3xl border border-blue-200 bg-blue-50/60 p-4">
+          <p className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-blue-900">
+            <History className="h-4 w-4 text-blue-600" /> Riwayat Tutup Kasir dari Layar POS ({shiftLogs.length})
+          </p>
+          <div className="space-y-2">
+            {shiftLogs.map((log) => (
+              <div key={log.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-blue-100 bg-white p-3 text-xs">
+                <div className="min-w-0 flex-1">
+                  <p className="font-extrabold text-slate-900">Kas Aktual Laci: <span className="font-mono-code text-blue-700">{rupiah(log.nominal)}</span></p>
+                  <p className="mt-0.5 text-[11px] text-slate-600">{log.catatan}</p>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button type="button" onClick={() => printShiftLog(log, false)} className="btn-press inline-flex items-center gap-1 rounded-xl bg-slate-900 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-slate-800">
+                    <Bluetooth className="h-3 w-3 text-blue-400" /> Cetak 58mm
+                  </button>
+                  <button type="button" onClick={() => printShiftLog(log, true)} className="btn-press inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-100">
+                    <Smartphone className="h-3 w-3 text-blue-600" /> RawBT
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="rounded-3xl border bg-white p-5">
           <h3 className="mb-1 font-extrabold">Penerimaan</h3>
