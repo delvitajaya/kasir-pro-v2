@@ -28,6 +28,7 @@ import { applyBusinessPreset, BUSINESS_PRESETS } from "../lib/categories";
 import { postAction, errMsg } from "../lib/api";
 import { APP_VERSION, checkForAppUpdate, applyAppUpdate } from "../lib/appVersion";
 import DownloadQrSection from "./DownloadQrSection";
+import LocalBackupSection from "./LocalBackupSection";
 
 const Field = ({ id, label, children }) => (
   <div className="space-y-1.5">
@@ -57,7 +58,6 @@ export default function SettingsDialog({ open, onOpenChange }) {
       setPinInput("");
     }
   }, [open, settings]);
-
   const handleManualCheckUpdate = async () => {
     setCheckingUpdate(true);
     try {
@@ -88,6 +88,7 @@ export default function SettingsDialog({ open, onOpenChange }) {
     applyBusinessPreset(nextBiz);
     toast.success(`Jenis usaha diubah ke "${BUSINESS_PRESETS[nextBiz]?.label || nextBiz}". Klik Simpan untuk sinkron Cloud.`);
   };
+
   const handleEnableCashierMode = () => {
     const clean = newPin.trim();
     if (clean.length < 4) {
@@ -122,7 +123,6 @@ export default function SettingsDialog({ open, onOpenChange }) {
     toast.success("Berhasil keluar dari akun toko");
     window.location.reload();
   };
-
   const handleLogoFileChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -261,7 +261,6 @@ export default function SettingsDialog({ open, onOpenChange }) {
                 </Button>
               </div>
             )}
-
             <form
               onSubmit={handleUnlockOwner}
               className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50/80 p-4"
@@ -347,7 +346,6 @@ export default function SettingsDialog({ open, onOpenChange }) {
 
               {UpdateCard}
               <DownloadQrSection compact />
-
               <div
                 className={`flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border px-3.5 py-3 text-xs ${
                   online
@@ -426,6 +424,7 @@ export default function SettingsDialog({ open, onOpenChange }) {
                   </Button>
                 </div>
               </div>
+
               <Field id="jenisUsaha" label="Jenis Usaha (Otomatis Atur Kategori & Label Harga)">
                 <select
                   id="jenisUsaha"
@@ -440,7 +439,6 @@ export default function SettingsDialog({ open, onOpenChange }) {
                   ))}
                 </select>
               </Field>
-
               <Field id="namaToko" label="Nama Toko">
                 <Input
                   id="namaToko"
@@ -536,9 +534,11 @@ export default function SettingsDialog({ open, onOpenChange }) {
                   className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-white hover:file:bg-slate-800"
                 />
               </div>
+
+              <LocalBackupSection />
             </div>
 
-            <div className="mt-2 grid gap-2">
+            <div className="mt-3 grid gap-2">
               <Button
                 data-testid="settings-save-api-button"
                 className="btn-press h-12 rounded-xl bg-blue-600 font-extrabold text-white shadow-sm hover:bg-blue-700"
