@@ -166,5 +166,34 @@ export const postAction = async (settings, action, data, extra = {}) => {
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
 };
+export const postBatchSync = async (settings, items) => {
+  const username = getActiveUsername(settings);
+  if (!username) throw new Error("Sesi akun toko tidak ditemukan. Silakan login ulang.");
+  
+  const payload = JSON.stringify({
+    username,
+    action: "batchSync",
+    items: items.map((job) => ({
+      queueId: job.id,
+      action: job.action,
+      data: job.payload,
+      extra: job.extra || {},
+    })),
+  });
+
+  const response = await fetch(CENTRAL_SERVER_URL, {
+    method: "POST",
+    redirect: "follow",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: payload,
+  });
+
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const result = await response.json();
+  if (result.status && result.status !== "success") {
+    throw new Error(result.message || "Gagal sinkronisasi batch");
+  }
+  return result;
+};
 
 export const errMsg = (e) => e?.response?.data?.detail || e?.message || "Terjadi kesalahan";
