@@ -16,6 +16,8 @@ jobs:
           node-version: 20
 
       - name: Install & Build Aplikasi Web React
+        env:
+          CI: false
         run: |
           yarn install
           yarn build
@@ -24,8 +26,8 @@ jobs:
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.Drawing
-          mkdir desktop-app
-          Copy-Item -Path "build\*" -Destination "desktop-app\www\" -Recurse -Force
+          New-Item -ItemType Directory -Path "desktop-app\www" -Force | Out-Null
+          Copy-Item -Path "build\*" -Destination "desktop-app\www" -Recurse -Force
 
           $img = [System.Drawing.Image]::FromFile("$PWD\public\icon-kasir.png")
           $bmp = New-Object System.Drawing.Bitmap(256, 256)
@@ -44,7 +46,11 @@ jobs:
               title: "KasirKu Pro — Sistem Kasir & Stok Modern",
               icon: path.join(__dirname, "icon.png"),
               autoHideMenuBar: true,
-              webPreferences: { nodeIntegration: false, contextIsolation: true }
+              webPreferences: {
+                nodeIntegration: false,
+                contextIsolation: true,
+                webSecurity: false
+              }
             });
             win.loadFile(path.join(__dirname, "www", "index.html"));
           }
@@ -55,7 +61,7 @@ jobs:
           @"
           {
             "name": "kasirku-pro",
-            "version": "2.2.1",
+            "version": "2.2.3",
             "description": "Aplikasi Kasir & Manajemen Stok Modern",
             "main": "main.js",
             "build": {
