@@ -380,7 +380,7 @@ export default function POSPage() {
       setSheet(false);
       setSale(data);
 
-      // Otomatis buka laci kasir jika ada uang fisik masuk (Tunai atau Kasbon dengan DP > 0)
+      // Buka laci otomatis jika metode Tunai / Kasbon ber-DP
       if (pay.metode === "Tunai" || (pay.metode === "Kasbon" && Number(pay.dp) > 0)) {
         openCashDrawer().catch(() => {});
       }
