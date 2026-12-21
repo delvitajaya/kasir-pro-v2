@@ -5,14 +5,14 @@ export const LINK_DOWNLOAD_ANDROID = [
   "https://",
   "drive.",
   "google.com",
-  "/uc?export=download&id=1k84051LV8eLmfDGMQX92yoc0pcnbYk2L",
+  "/uc?export=download&id=1hPXpbBKQzyIjP9_-IWx3cANJYdIvBfyw",
 ].join("");
 
 export const LINK_DOWNLOAD_WINDOWS = [
   "https://",
   "drive.",
   "google.com",
-  "/uc?export=download&id=1M77J45RzWJbkt7sOLV3Cf-CLQb3M0JdA",
+  "/uc?export=download&id=1JIKzsrQwhdJnmnSqV4bLcP-9hbwEZ3BL",
 ].join("");
 
 const primaryQrUrl = (targetUrl) =>
