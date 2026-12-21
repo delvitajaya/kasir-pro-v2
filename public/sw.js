@@ -25,7 +25,7 @@ self.addEventListener("fetch", (event) => {
 
   // Jangan pernah cache API Google Apps Script & QR generator
   if (
-    url.hostname.includes("https://google.com") ||
+    url.hostname.includes("google.com") ||
     url.hostname.includes("googleusercontent.com") ||
     url.hostname.includes("qrserver.com") ||
     url.hostname.includes("quickchart.io")
