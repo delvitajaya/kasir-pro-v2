@@ -379,6 +379,11 @@ export default function POSPage() {
       toast.success("Transaksi berhasil disimpan");
       setSheet(false);
       setSale(data);
+
+      // Otomatis buka laci kasir jika ada uang fisik masuk (Tunai atau Kasbon dengan DP > 0)
+      if (pay.metode === "Tunai" || (pay.metode === "Kasbon" && Number(pay.dp) > 0)) {
+        openCashDrawer().catch(() => {});
+      }
     } catch (e) {
       toast.error("Gagal menyimpan transaksi: " + errMsg(e));
     } finally {
