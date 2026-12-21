@@ -16,15 +16,20 @@ import {
   WifiOff,
   Lock,
   CheckCircle2,
+  PauseCircle,
+  PlayCircle,
+  Clock,
 } from "lucide-react";
 import { Input } from "../components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "../components/ui/sheet";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "../components/ui/dialog";
 import { useData } from "../context/DataContext";
 import { useIsDesktop } from "../hooks/useIsDesktop";
 import { rupiah, slug, tipeList, cocokMobil, priceOf, addDaysISO } from "../lib/format";
 import { errMsg } from "../lib/api";
 import { beep } from "../lib/beep";
 import { openCashDrawer } from "../lib/receipt";
+import { loadHeldCarts, addHeldCart, removeHeldCart } from "../lib/holdCart";
 import BarcodeScanner from "../components/BarcodeScanner";
 import ReceiptModal from "../components/ReceiptModal";
 import ProductTile from "../components/pos/ProductTile";
@@ -117,6 +122,8 @@ export default function POSPage() {
   const [sale, setSale] = useState(null);
   const [catOpen, setCatOpen] = useState(false);
   const [shiftOpen, setShiftOpen] = useState(false);
+  const [holdOpen, setHoldOpen] = useState(false);
+  const [heldCarts, setHeldCarts] = useState(() => loadHeldCarts());
   const [categories, setCategories] = useState(() => loadCategories(produk));
 
   const total = cart.reduce((a, i) => a + i.qty * i.hargaJual, 0);
@@ -184,13 +191,49 @@ export default function POSPage() {
   };
   const remove = (barcode) => setCart(cart.filter((i) => i.barcode !== barcode));
 
+  const handleHoldCurrentCart = () => {
+    if (!cart.length) return toast.warning("Keranjang masih kosong");
+    const defaultName = pay.nama.trim() || `Antrean #${heldCarts.length + 1}`;
+    const label = window.prompt("Beri nama / tanda antrean pembeli:", defaultName);
+    if (label === null) return;
+    const updated = addHeldCart({ label, cart, mode });
+    setHeldCarts(updated);
+    setCart([]);
+    setPay(EMPTY_PAY);
+    setModeState("Umum");
+    setSheet(false);
+    toast.success(`Nota "${label || defaultName}" ditahan sementara`);
+  };
+
+  const handleRecallCart = (heldItem) => {
+    if (cart.length > 0) {
+      const autoSaved = addHeldCart({
+        label: pay.nama.trim() || `Antrean #${heldCarts.length + 1}`,
+        cart,
+        mode,
+      });
+      setHeldCarts(autoSaved);
+    }
+    setCart(heldItem.cart || []);
+    setModeState(heldItem.mode || "Umum");
+    setPay({ ...EMPTY_PAY, nama: heldItem.label || "" });
+    const afterRemove = removeHeldCart(heldItem.id);
+    setHeldCarts(afterRemove);
+    setHoldOpen(false);
+    toast.success(`Nota "${heldItem.label}" dipanggil kembali ke keranjang`);
+  };
+
+  const handleDeleteHeldCart = (id) => {
+    setHeldCarts(removeHeldCart(id));
+    toast.info("Antrean tertahan dihapus");
+  };
+
   const byBarcode = (code) => {
     const p = produk.find((x) => x.barcode === String(code).trim());
     if (!p) return toast.error(`Barcode ${code} belum terdaftar di Master Produk`);
     add(p);
     toast.success(`${p.namaProduk} ditambahkan`, { duration: 1200 });
   };
-
   const focusToPayment = () => {
     if (!cart.length) return;
     if (!desktop) setSheet(true);
@@ -378,52 +421,18 @@ export default function POSPage() {
           Jenis Harga &amp; Simulasi Total
         </p>
         <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            data-testid="price-mode-umum"
-            onClick={() => setMode("Umum")}
-            className={`btn-press flex flex-col items-start rounded-xl border-2 p-2.5 text-left transition-all ${
-              mode === "Umum"
-                ? "border-blue-600 bg-blue-50/60 shadow-2xs"
-                : "border-slate-200 bg-white hover:border-slate-300"
-            }`}
-          >
-            <span className="flex items-center gap-1.5 text-[11px] font-extrabold text-slate-800">
-              <Tag className="h-3.5 w-3.5 text-blue-600" /> Harga Umum
-            </span>
-            <span className="mt-1 font-mono-code text-sm font-extrabold text-slate-900">
-              {rupiah(totalUmum)}
-            </span>
+          <button type="button" data-testid="price-mode-umum" onClick={() => setMode("Umum")} className={`btn-press flex flex-col items-start rounded-xl border-2 p-2.5 text-left transition-all ${mode === "Umum" ? "border-blue-600 bg-blue-50/60 shadow-2xs" : "border-slate-200 bg-white hover:border-slate-300"}`}>
+            <span className="flex items-center gap-1.5 text-[11px] font-extrabold text-slate-800"><Tag className="h-3.5 w-3.5 text-blue-600" /> Harga Umum</span>
+            <span className="mt-1 font-mono-code text-sm font-extrabold text-slate-900">{rupiah(totalUmum)}</span>
           </button>
-
-          <button
-            type="button"
-            data-testid="price-mode-bengkel"
-            onClick={() => setMode("Bengkel")}
-            className={`btn-press flex flex-col items-start rounded-xl border-2 p-2.5 text-left transition-all ${
-              mode === "Bengkel"
-                ? "border-amber-500 bg-amber-50/70 shadow-2xs"
-                : "border-slate-200 bg-white hover:border-slate-300"
-            }`}
-          >
-            <span className="flex items-center gap-1.5 text-[11px] font-extrabold text-slate-800">
-              <Store className="h-3.5 w-3.5 text-amber-600" /> {secondPriceLabel}
-            </span>
-            <span className="mt-1 font-mono-code text-sm font-extrabold text-slate-900">
-              {rupiah(totalGrosir)}
-            </span>
+          <button type="button" data-testid="price-mode-bengkel" onClick={() => setMode("Bengkel")} className={`btn-press flex flex-col items-start rounded-xl border-2 p-2.5 text-left transition-all ${mode === "Bengkel" ? "border-amber-500 bg-amber-50/70 shadow-2xs" : "border-slate-200 bg-white hover:border-slate-300"}`}>
+            <span className="flex items-center gap-1.5 text-[11px] font-extrabold text-slate-800"><Store className="h-3.5 w-3.5 text-amber-600" /> {secondPriceLabel}</span>
+            <span className="mt-1 font-mono-code text-sm font-extrabold text-slate-900">{rupiah(totalGrosir)}</span>
           </button>
         </div>
       </div>
 
-      <PaymentPanel
-        total={total}
-        pay={pay}
-        setPay={setPay}
-        onSubmit={checkout}
-        saving={saving}
-        disabled={!cart.length}
-      />
+      <PaymentPanel total={total} pay={pay} setPay={setPay} onSubmit={checkout} saving={saving} disabled={!cart.length} />
     </div>
   );
   return (
@@ -439,13 +448,16 @@ export default function POSPage() {
               <CheckCircle2 className="h-3.5 w-3.5" /> Scanner Siap
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => setShiftOpen(true)}
-            className="btn-press inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-extrabold text-white shadow-2xs hover:bg-rose-700"
-          >
-            <Lock className="h-3.5 w-3.5" /> Tutup Kasir
-          </button>
+          <div className="flex items-center gap-2">
+            {heldCarts.length > 0 && (
+              <button type="button" onClick={() => setHoldOpen(true)} className="btn-press inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-extrabold text-amber-800 hover:bg-amber-100">
+                <Clock className="h-3.5 w-3.5 text-amber-600" /> Antrean ({heldCarts.length})
+              </button>
+            )}
+            <button type="button" onClick={() => setShiftOpen(true)} className="btn-press inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-extrabold text-white shadow-2xs hover:bg-rose-700">
+              <Lock className="h-3.5 w-3.5" /> Tutup Kasir
+            </button>
+          </div>
         </div>
 
         {!locked && (
@@ -468,14 +480,7 @@ export default function POSPage() {
         <div className="flex gap-2">
           <form onSubmit={onSearchEnter} className="relative flex-1">
             <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <Input
-              ref={searchInputRef}
-              data-testid="pos-search-input"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              className="h-12 rounded-xl border-slate-200 bg-white pl-10 text-sm shadow-2xs focus:border-blue-600"
-              placeholder="Cari / Scan produk · Enter kosong = Lanjut Bayar..."
-            />
+            <Input ref={searchInputRef} data-testid="pos-search-input" value={q} onChange={(e) => setQ(e.target.value)} className="h-12 rounded-xl border-slate-200 bg-white pl-10 text-sm shadow-2xs focus:border-blue-600" placeholder="Cari / Scan produk · Enter kosong = Lanjut Bayar..." />
           </form>
           <button type="button" onClick={triggerDrawer} title="Buka Laci Kasir (F9)" className="btn-press hidden h-12 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-extrabold text-slate-700 shadow-2xs hover:bg-slate-50 lg:flex">
             <Vault className="h-4 w-4 text-blue-600" /> Laci
@@ -515,7 +520,6 @@ export default function POSPage() {
           </div>
         )}
       </section>
-
       {desktop ? (
         <aside data-testid="cart-panel" className="sticky top-0 h-screen overflow-y-auto border-l border-slate-200 bg-white p-5 shadow-xs">
           <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-3">
@@ -525,9 +529,14 @@ export default function POSPage() {
               <span className="rounded-full bg-blue-50 px-2 py-0.5 font-mono-code text-xs font-extrabold text-blue-700">{count}</span>
             </h2>
             {cart.length > 0 && (
-              <button type="button" onClick={() => setCart([])} className="inline-flex items-center gap-1 text-xs font-bold text-slate-400 hover:text-rose-600">
-                <Trash2 className="h-3.5 w-3.5" /> Kosongkan
-              </button>
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={handleHoldCurrentCart} className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-xs font-extrabold text-amber-700 hover:bg-amber-100">
+                  <PauseCircle className="h-3.5 w-3.5" /> Tahan
+                </button>
+                <button type="button" onClick={() => setCart([])} className="inline-flex items-center gap-1 text-xs font-bold text-slate-400 hover:text-rose-600">
+                  <Trash2 className="h-3.5 w-3.5" /> Hapus
+                </button>
+              </div>
             )}
           </div>
           {cartPanel}
@@ -543,7 +552,12 @@ export default function POSPage() {
               <SheetHeader>
                 <SheetTitle className="flex items-center justify-between text-left font-extrabold">
                   <span>Keranjang Belanja ({count})</span>
-                  {cart.length > 0 && <button type="button" onClick={() => setCart([])} className="text-xs font-bold text-rose-600">Kosongkan</button>}
+                  {cart.length > 0 && (
+                    <div className="flex items-center gap-2">
+                      <button type="button" onClick={handleHoldCurrentCart} className="rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-extrabold text-amber-700">Tahan</button>
+                      <button type="button" onClick={() => setCart([])} className="text-xs font-bold text-rose-600">Kosongkan</button>
+                    </div>
+                  )}
                 </SheetTitle>
               </SheetHeader>
               <div className="mt-3">{cartPanel}</div>
@@ -551,6 +565,39 @@ export default function POSPage() {
           </Sheet>
         </>
       )}
+
+      <Dialog open={holdOpen} onOpenChange={setHoldOpen}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto rounded-3xl sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-extrabold">Daftar Antrean Nota Tertahan</DialogTitle>
+            <DialogDescription className="text-xs">Klik Panggil untuk melanjutkan transaksi pembeli.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2.5">
+            {heldCarts.map((h) => {
+              const sub = (h.cart || []).reduce((a, it) => a + it.qty * it.hargaJual, 0);
+              return (
+                <div key={h.id} className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-extrabold text-slate-900">{h.label}</p>
+                    <p className="text-xs text-slate-500">
+                      Pukul {h.time} · {h.cart?.length || 0} jenis · <b className="font-mono-code text-blue-700">{rupiah(sub)}</b>
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button type="button" onClick={() => handleRecallCart(h)} className="btn-press inline-flex items-center gap-1 rounded-xl bg-blue-600 px-3 py-2 text-xs font-extrabold text-white hover:bg-blue-700">
+                      <PlayCircle className="h-3.5 w-3.5" /> Panggil
+                    </button>
+                    <button type="button" onClick={() => handleDeleteHeldCart(h.id)} className="rounded-xl border border-slate-200 bg-white p-2 text-rose-600 hover:bg-rose-50">
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+            {!heldCarts.length && <p className="py-6 text-center text-xs text-slate-500">Tidak ada nota yang ditahan.</p>}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <BarcodeScanner open={scan} onOpenChange={setScan} onResult={byBarcode} title="Scan Barcode Produk" allowContinuous />
       <ReceiptModal sale={sale} onClose={newTrx} />
