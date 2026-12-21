@@ -155,7 +155,7 @@ export default function LaporanTab() {
       `*Metode Bayar:* Tunai ${rupiah(monthlyStats.perMetode.Tunai || 0)} | QRIS ${rupiah(monthlyStats.perMetode.QRIS || 0)} | Transfer ${rupiah(monthlyStats.perMetode.Transfer || 0)} | Kasbon ${rupiah(monthlyStats.perMetode.Kasbon || 0)}`,
       topText ? `\n*Top Produk Terlaris:*\n${topText}` : "",
     ].filter(Boolean).join("\n");
-    window.open(`https://wa.me{encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
   };
 
   const selectedDayInfo = activeDay ? dailyChart.list.find((d) => d.day === activeDay) : null;
