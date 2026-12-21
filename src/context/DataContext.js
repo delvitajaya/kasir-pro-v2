@@ -166,7 +166,7 @@ export const DataProvider = ({ children }) => {
 
   useEffect(() => {
     refresh(settings).then(() => flushOutbox(settings));
-  }, [settings.apiUrl, settings.demo, settings.username]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [settings.apiUrl, settings.username]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const handleOnline = () => {
@@ -192,12 +192,6 @@ export const DataProvider = ({ children }) => {
   };
 
   const act = async (action, payload, extra = {}) => {
-    if (settings.demo) {
-      const res = await postAction(settings, action, payload, extra);
-      await refresh();
-      return res;
-    }
-
     const next = normalize(applyAction(structuredClone(dataRef.current), action, payload));
     reqId.current++;
     setLoading(false);
