@@ -7,46 +7,36 @@ import { Button } from "./ui/button";
 import { beep } from "../lib/beep";
 
 const FORMATS = [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.QR_CODE];
-const NATIVE_FORMATS = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "qr_code"];
-const CAM_CACHE_KEY = "kasir_fast_back_cam_id";
 
-// Validasi Checksum Matematis agar gambar blur TIDAK PERNAH salah baca angka!
 function isValidBarcode(code) {
   const s = String(code || "").trim();
   if (!s) return false;
 
-  // Validasi Checksum EAN-13 (13 digit)
   if (/^\d{13}$/.test(s)) {
     let sum = 0;
     for (let i = 0; i < 12; i++) {
       sum += Number(s[i]) * (i % 2 === 0 ? 1 : 3);
     }
-    const check = (10 - (sum % 10)) % 10;
-    return check === Number(s[12]);
+    return (10 - (sum % 10)) % 10 === Number(s[12]);
   }
 
-  // Validasi Checksum EAN-8 (8 digit)
   if (/^\d{8}$/.test(s)) {
     let sum = 0;
     for (let i = 0; i < 7; i++) {
       sum += Number(s[i]) * (i % 2 === 0 ? 3 : 1);
     }
-    const check = (10 - (sum % 10)) % 10;
-    return check === Number(s[7]);
+    return (10 - (sum % 10)) % 10 === Number(s[7]);
   }
 
-  // Validasi Checksum UPC-A (12 digit)
   if (/^\d{12}$/.test(s)) {
     let sum = 0;
     for (let i = 0; i < 11; i++) {
       sum += Number(s[i]) * (i % 2 === 0 ? 3 : 1);
     }
-    const check = (10 - (sum % 10)) % 10;
-    return check === Number(s[11]);
+    return (10 - (sum % 10)) % 10 === Number(s[11]);
   }
 
-  // Untuk CODE_128 / CODE_39 / QR_CODE
-  return s.length >= 3;
+  return s.length >= 4;
 }
 
 const Viewfinder = ({ onResult, continuous }) => {
@@ -62,37 +52,45 @@ const Viewfinder = ({ onResult, continuous }) => {
   contRef.current = continuous;
 
   useEffect(() => {
+    // Hapus cache ID kamera lama yang mungkin mengunci lensa buram
+    try {
+      localStorage.removeItem("kasir_fast_back_cam_id");
+    } catch {}
+
     const scanner = new Html5Qrcode("barcode-reader", {
       formatsToSupport: FORMATS,
       useBarCodeDetectorIfSupported: true,
-      experimentalFeatures: { useBarCodeDetectorIfSupported: true },
       verbose: false,
     });
-    let done = false;
-    let lastCode = "";
-    let lastTime = 0;
-    let active = true;
-    let rafId = null;
 
-    // Gunakan facingMode environment persis seperti aplikasi lama agar memilih lensa utama terbaik
-    const cachedCamId = localStorage.getItem(CAM_CACHE_KEY);
-    const cameraConfig = cachedCamId
-      ? { deviceId: { exact: cachedCamId } }
-      : { facingMode: "environment" };
+    let done = false;
+    let lastAcceptedCode = "";
+    let lastAcceptedTime = 0;
+    let candidateCode = "";
+    let candidateHits = 0;
+    let active = true;
 
     const handleDetected = (text) => {
       const clean = String(text || "").trim();
-      if (!clean) return;
+      if (!clean || !isValidBarcode(clean)) return;
 
-      // Tolak hasil tebakan kamera yang blur (checksum salah)
-      if (!isValidBarcode(clean)) return;
+      // Wajib terbaca 2x berturut-turut dengan angka identik agar anti-salah baca saat gerak
+      if (clean === candidateCode) {
+        candidateHits += 1;
+      } else {
+        candidateCode = clean;
+        candidateHits = 1;
+      }
+      if (candidateHits < 2) return;
 
       const now = Date.now();
       if (contRef.current) {
-        if (clean === lastCode && now - lastTime < 1100) return;
-        if (now - lastTime < 500) return;
-        lastCode = clean;
-        lastTime = now;
+        if (clean === lastAcceptedCode && now - lastAcceptedTime < 1100) return;
+        if (now - lastAcceptedTime < 500) return;
+        lastAcceptedCode = clean;
+        lastAcceptedTime = now;
+        candidateCode = "";
+        candidateHits = 0;
         beep();
         cb.current(clean);
       } else {
@@ -104,97 +102,58 @@ const Viewfinder = ({ onResult, continuous }) => {
     };
 
     const qrboxConfig = (vw, vh) => ({
-      width: Math.min(300, Math.floor(vw * 0.85)),
-      height: Math.min(130, Math.floor(vh * 0.6)),
+      width: Math.min(280, Math.floor(vw * 0.82)),
+      height: Math.min(120, Math.floor(vh * 0.55)),
     });
 
     const started = scanner
       .start(
-        cameraConfig,
+        { facingMode: "environment" },
         {
-          fps: 60,
+          fps: 30,
           qrbox: qrboxConfig,
           disableFlip: true,
           videoConstraints: {
-            ...cameraConfig,
-            width: { ideal: 1280, min: 720 },
-            height: { ideal: 720, min: 480 },
-            frameRate: { ideal: 60, min: 30 },
-            advanced: [{ zoom: 2, focusMode: "continuous" }],
+            facingMode: "environment",
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
           },
         },
         handleDetected,
         () => {}
       )
-      .catch(() => {
-        localStorage.removeItem(CAM_CACHE_KEY);
-        return scanner.start(
-          { facingMode: "environment" },
-          {
-            fps: 60,
-            qrbox: qrboxConfig,
-            disableFlip: true,
-          },
-          handleDetected,
-          () => {}
-        );
-      })
       .then(async () => {
         if (!active) return;
         const video = document.querySelector("#barcode-reader video");
-        const tracks = video?.srcObject?.getVideoTracks?.();
-        const track = tracks && tracks.length > 0 ? tracks[0] : null;
+        const track = video?.srcObject?.getVideoTracks?.()?.[0] || null;
 
         if (track) {
           trackRef.current = track;
-          const settings = track.getSettings ? track.getSettings() : {};
-          if (settings.deviceId) {
-            localStorage.setItem(CAM_CACHE_KEY, settings.deviceId);
-          }
-
           const caps = track.getCapabilities ? track.getCapabilities() : {};
           if (caps.torch) setHasTorch(true);
 
+          const adv = [];
+          if (caps.focusMode && caps.focusMode.includes("continuous")) {
+            adv.push({ focusMode: "continuous" });
+          }
           if (caps.zoom && caps.zoom.max > caps.zoom.min) {
             const targetZoom = Math.min(Math.max(2, caps.zoom.min || 1), caps.zoom.max);
-            if (Number(settings.zoom || 1) < targetZoom) {
-              track
-                .applyConstraints({
-                  advanced: [{ zoom: targetZoom, focusMode: "continuous" }],
-                })
-                .catch(() => setDigitalZoom(true));
-            }
+            adv.push({ zoom: targetZoom });
           } else {
             setDigitalZoom(true);
+          }
+
+          if (adv.length > 0) {
+            track.applyConstraints({ advanced: adv }).catch(() => setDigitalZoom(true));
           }
         }
 
         if (active) setReady(true);
-
-        if ("BarcodeDetector" in window && video) {
-          try {
-            const detector = new window.BarcodeDetector({ formats: NATIVE_FORMATS });
-            const scanLoop = async () => {
-              if (!active) return;
-              if (video.readyState >= 2) {
-                try {
-                  const codes = await detector.detect(video);
-                  if (codes && codes.length > 0 && codes[0].rawValue) {
-                    handleDetected(codes[0].rawValue);
-                  }
-                } catch {}
-              }
-              rafId = requestAnimationFrame(scanLoop);
-            };
-            rafId = requestAnimationFrame(scanLoop);
-          } catch {}
-        }
       })
       .catch((e) => setErr(String(e?.message || e)));
 
     return () => {
       active = false;
-      if (rafId) cancelAnimationFrame(rafId);
       trackRef.current = null;
       started.then(() => {
         try {
@@ -248,7 +207,7 @@ const Viewfinder = ({ onResult, continuous }) => {
 
       {ready && !err && (
         <div className="absolute left-2.5 top-2.5 z-10 rounded-full bg-black/60 px-2.5 py-1 font-mono text-[11px] font-bold text-blue-200 backdrop-blur-sm">
-          Zoom 2.0x · HD
+          Zoom 2.0x · Auto Fokus
         </div>
       )}
 
