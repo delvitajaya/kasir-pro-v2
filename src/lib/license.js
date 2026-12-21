@@ -13,6 +13,13 @@ export const CENTRAL_SERVER_URL = [
 const DEVICE_STORAGE_KEY = "kasir_rvsn_device_id";
 const LICENSE_STORAGE_KEY = "kasir_rvsn_license_data";
 
+export function getCurrentPlatform() {
+  if (typeof navigator === "undefined") return "WINDOWS";
+  const ua = (navigator.userAgent || "").toLowerCase();
+  if (/android|iphone|ipad|ipod|mobile/.test(ua)) return "ANDROID";
+  return "WINDOWS";
+}
+
 export function getDeviceId() {
   let id = localStorage.getItem(DEVICE_STORAGE_KEY);
   if (!id) {
@@ -41,7 +48,6 @@ export function getSavedLicense() {
 export function clearSavedLicense() {
   localStorage.removeItem(LICENSE_STORAGE_KEY);
 }
-
 export function enterDemoMode() {
   const deviceId = getDeviceId();
   const demoAccount = {
@@ -53,6 +59,9 @@ export function enterDemoMode() {
     spreadsheetId: "",
     deviceId,
     expiredAt: "SELAMANYA",
+    maxDevices: 1,
+    usedDevices: 1,
+    allowedPlatform: "ALL",
     demo: true,
     checkedAt: Date.now(),
   };
@@ -84,9 +93,9 @@ async function callAuthApi(paramsObj) {
   if (!data.valid) throw new Error(data.message || "Autentikasi gagal.");
   return data;
 }
-
 export async function registerStoreAccount({ productKey, username, password, namaToko }) {
   const deviceId = getDeviceId();
+  const platform = getCurrentPlatform();
   const data = await callAuthApi({
     action: "register",
     productKey: String(productKey || "").trim().toUpperCase(),
@@ -94,6 +103,7 @@ export async function registerStoreAccount({ productKey, username, password, nam
     password: String(password || "").trim(),
     namaToko: String(namaToko || "").trim(),
     deviceId,
+    platform,
   });
 
   const saved = {
@@ -104,7 +114,10 @@ export async function registerStoreAccount({ productKey, username, password, nam
     productKey: data.productKey,
     spreadsheetId: data.spreadsheetId || "",
     deviceId,
-    expiredAt: data.expiredAt || "SELAMANYA",
+    expiredAt: "SELAMANYA",
+    maxDevices: Number(data.maxDevices) || 2,
+    usedDevices: Number(data.usedDevices) || 1,
+    allowedPlatform: String(data.allowedPlatform || "ALL").toUpperCase(),
     checkedAt: Date.now(),
   };
   localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(saved));
@@ -123,11 +136,13 @@ export async function registerStoreAccount({ productKey, username, password, nam
 
 export async function loginStoreAccount({ username, password }) {
   const deviceId = getDeviceId();
+  const platform = getCurrentPlatform();
   const data = await callAuthApi({
     action: "login",
     username: String(username || "").trim().toLowerCase(),
     password: String(password || "").trim(),
     deviceId,
+    platform,
   });
 
   const saved = {
@@ -138,7 +153,10 @@ export async function loginStoreAccount({ username, password }) {
     productKey: data.productKey,
     spreadsheetId: data.spreadsheetId || "",
     deviceId,
-    expiredAt: data.expiredAt || "SELAMANYA",
+    expiredAt: "SELAMANYA",
+    maxDevices: Number(data.maxDevices) || 2,
+    usedDevices: Number(data.usedDevices) || 1,
+    allowedPlatform: String(data.allowedPlatform || "ALL").toUpperCase(),
     checkedAt: Date.now(),
   };
   localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(saved));
