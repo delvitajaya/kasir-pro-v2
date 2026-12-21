@@ -13,6 +13,7 @@ import {
   Sparkles,
   Store,
   Unlock,
+  WifiOff,
 } from "lucide-react";
 import StoreDatabaseModal from "./StoreDatabaseModal";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "./ui/dialog";
@@ -36,9 +37,10 @@ const Field = ({ id, label, children }) => (
     {children}
   </div>
 );
+
 export default function SettingsDialog({ open, onOpenChange }) {
   const [dbOpen, setDbOpen] = useState(false);
-  const { settings, setSettings } = useData();
+  const { settings, setSettings, online = true, pending = 0, flushOutbox } = useData();
   const [f, setF] = useState(settings);
   const [saving, setSaving] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
@@ -64,7 +66,7 @@ export default function SettingsDialog({ open, onOpenChange }) {
         toast.warning("Sedang offline — hubungkan internet untuk mengecek pembaruan.");
       } else if (res.status === "available") {
         toast.success(`Versi baru v${res.latestVersion} ditemukan! Memperbarui aplikasi...`);
-        setTimeout(() => applyAppUpdate(), 1200);
+        setTimeout(() => applyAppUpdate(res.latestVersion), 1200);
       } else if (res.status === "uptodate") {
         toast.success(`Aplikasi sudah menggunakan versi terbaru (v${APP_VERSION}).`);
       } else {
@@ -75,6 +77,7 @@ export default function SettingsDialog({ open, onOpenChange }) {
       setCheckingUpdate(false);
     }
   };
+
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
   const handleBusinessChange = (e) => {
@@ -83,9 +86,8 @@ export default function SettingsDialog({ open, onOpenChange }) {
     setF(nextSettings);
     setSettings(nextSettings);
     applyBusinessPreset(nextBiz);
-    toast.success(`Jenis usaha diubah ke "${BUSINESS_PRESETS[nextBiz]?.label || nextBiz}"`);
+    toast.success(`Jenis usaha diubah ke "${BUSINESS_PRESETS[nextBiz]?.label || nextBiz}". Klik Simpan untuk sinkron Cloud.`);
   };
-
   const handleEnableCashierMode = () => {
     const clean = newPin.trim();
     if (clean.length < 4) {
@@ -111,15 +113,16 @@ export default function SettingsDialog({ open, onOpenChange }) {
     }
   };
 
-const logoutAccount = () => {
-  if (!window.confirm("Yakin ingin keluar dari akun toko? Anda perlu memasukkan Product Key lagi untuk masuk.")) {
-    return;
-  }
-  clearSavedLicense();
-  setSettings({ ...f, spreadsheetId: "", googleEmail: "", demo: false });
-  toast.success("Berhasil keluar dari akun toko");
-  window.location.reload();
-};
+  const logoutAccount = () => {
+    if (!window.confirm("Yakin ingin keluar dari akun toko? Anda perlu memasukkan Product Key lagi untuk masuk.")) {
+      return;
+    }
+    clearSavedLicense();
+    setSettings({ ...f, spreadsheetId: "", googleEmail: "" });
+    toast.success("Berhasil keluar dari akun toko");
+    window.location.reload();
+  };
+
   const handleQrisFileChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -143,7 +146,8 @@ const logoutAccount = () => {
   };
 
   const save = async () => {
-    const nextSettings = { ...f, demo: false };
+    const nextSettings = { ...f };
+    delete nextSettings.demo;
     setSettings(nextSettings);
 
     setSaving(true);
@@ -154,10 +158,11 @@ const logoutAccount = () => {
         namaToko: nextSettings.namaToko,
         alamatToko: nextSettings.alamatToko,
         pesanPenutup: nextSettings.pesanPenutup,
+        jenisUsaha: nextSettings.jenisUsaha || "otomotif",
         qrisImage: nextSettings.qrisImage || "",
         ...(cleanPin.length >= 4 ? { ownerPin: cleanPin } : {}),
       });
-      toast.success("Pengaturan & QRIS toko tersimpan ke Server Cloud");
+      toast.success("Pengaturan, Jenis Usaha & QRIS tersimpan ke Server Cloud");
       onOpenChange(false);
     } catch (e) {
       toast.warning(`Tersimpan di perangkat ini, namun gagal sinkron: ${errMsg(e)}`);
@@ -320,27 +325,57 @@ const logoutAccount = () => {
               {UpdateCard}
               <DownloadQrSection compact />
 
-              <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-3 text-xs text-emerald-900">
+              <div
+                className={`flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border px-3.5 py-3 text-xs ${
+                  online
+                    ? "border-emerald-200 bg-emerald-50/70 text-emerald-900"
+                    : "border-amber-200 bg-amber-50/80 text-amber-900"
+                }`}
+              >
                 <div className="flex items-center gap-2.5">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                  {online ? (
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                  ) : (
+                    <WifiOff className="h-4 w-4 shrink-0 text-amber-600" />
+                  )}
                   <div>
                     <p className="font-extrabold">
-                      Database Cloud Toko Aktif (@{activeAccount?.username || f.username})
+                      {online
+                        ? `Database Cloud Toko Aktif (@${activeAccount?.username || f.username})`
+                        : "Mode Offline — Data Tersimpan Lokal"}
                     </p>
-                    <p className="text-[11px] text-emerald-800">
-                      Semua perangkat Kasir &amp; Owner tersinkron otomatis.
+                    <p className={`text-[11px] ${online ? "text-emerald-800" : "text-amber-800"}`}>
+                      {pending > 0
+                        ? `${pending} transaksi menunggu sinkronisasi ke Cloud.`
+                        : online
+                        ? "Semua perangkat Kasir & Owner tersinkron otomatis."
+                        : "Data akan otomatis tersinkron saat internet kembali aktif."}
                     </p>
                   </div>
                 </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => setDbOpen(true)}
-                  className="btn-press h-8 rounded-xl bg-emerald-700 px-3 text-xs font-extrabold text-white hover:bg-emerald-800"
-                >
-                  <Database className="mr-1.5 h-3.5 w-3.5" /> Lihat Database
-                </Button>
+                <div className="flex items-center gap-1.5">
+                  {online && pending > 0 && flushOutbox && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => flushOutbox()}
+                      className="btn-press h-8 rounded-xl border-emerald-300 bg-white px-2.5 text-xs font-extrabold text-emerald-800 hover:bg-emerald-100"
+                    >
+                      <RefreshCw className="mr-1 h-3 w-3" /> Sinkronkan
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setDbOpen(true)}
+                    className="btn-press h-8 rounded-xl bg-emerald-700 px-3 text-xs font-extrabold text-white hover:bg-emerald-800"
+                  >
+                    <Database className="mr-1.5 h-3.5 w-3.5" /> Lihat Database
+                  </Button>
+                </div>
               </div>
+
               <div className="space-y-2.5 rounded-2xl border border-blue-200 bg-blue-50/60 p-3.5">
                 <div className="flex items-center gap-2 text-sm font-extrabold text-blue-950">
                   <ShieldCheck className="h-4 w-4 text-blue-600" />
@@ -368,7 +403,6 @@ const logoutAccount = () => {
                   </Button>
                 </div>
               </div>
-
               <Field id="jenisUsaha" label="Jenis Usaha (Otomatis Atur Kategori & Label Harga)">
                 <select
                   id="jenisUsaha"
