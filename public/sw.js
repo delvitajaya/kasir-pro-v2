@@ -1,4 +1,4 @@
-const CACHE_NAME = "kasirku-pro-offline-v2";
+const CACHE_NAME = "kasirku-pro-offline-v3";
 const CORE_ASSETS = ["/", "/index.html", "/manifest.json", "/icon-kasir.png"];
 
 self.addEventListener("install", (event) => {
