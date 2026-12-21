@@ -115,17 +115,17 @@ export const printBluetooth = async (bytes) => {
   }
 };
 
-export const openCashDrawer = async () => {
+export const openCashDrawer = async (silent = false) => {
   const kick = new Uint8Array([ESC, 0x40, ...DRAWER_KICK_BYTES]);
+
+  // 1. Jika Bluetooth sudah tersambung
   if (cachedChar && cachedChar.service.device.gatt.connected) {
     await printBluetooth(kick);
     return "Bluetooth";
   }
-  if ("serial" in navigator) {
-    if (!cachedSerialPort) {
-      cachedSerialPort = await navigator.serial.requestPort();
-      await cachedSerialPort.open({ baudRate: 9600 });
-    }
+
+  // 2. Jika USB/Serial sudah tersambung
+  if (cachedSerialPort && cachedSerialPort.writable) {
     const writer = cachedSerialPort.writable.getWriter();
     try {
       await writer.write(kick);
@@ -134,10 +134,28 @@ export const openCashDrawer = async () => {
     }
     return "USB/Serial";
   }
+
+  // Jika mode otomatis (silent), jangan paksa buka pop-up pairing
+  if (silent) return null;
+
+  // 3. Mode manual (klik tombol Laci / F9): minta izin sambungkan perangkat
+  if ("serial" in navigator) {
+    cachedSerialPort = await navigator.serial.requestPort();
+    await cachedSerialPort.open({ baudRate: 9600 });
+    const writer = cachedSerialPort.writable.getWriter();
+    try {
+      await writer.write(kick);
+    } finally {
+      writer.releaseLock();
+    }
+    return "USB/Serial";
+  }
+
   if (navigator.bluetooth) {
     await printBluetooth(kick);
     return "Bluetooth";
   }
+
   throw new Error("Hubungkan printer thermal Bluetooth atau USB/COM terlebih dahulu.");
 };
 
