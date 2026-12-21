@@ -82,3 +82,24 @@
 .card-modern {
   @apply bg-white rounded-2xl border border-slate-200/80 shadow-sm;
 }
+
+/* Garis laser merah scanner barcode */
+.scan-laser {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  height: 2px;
+  background: #ef4444;
+  box-shadow: 0 0 8px 2px rgba(239, 68, 68, 0.85);
+  animation: laser-sweep 1.8s ease-in-out infinite;
+  z-index: 15;
+}
+
+@keyframes laser-sweep {
+  0%, 100% {
+    top: 28%;
+  }
+  50% {
+    top: 72%;
+  }
+}
