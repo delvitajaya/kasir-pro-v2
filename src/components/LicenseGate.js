@@ -40,6 +40,7 @@ const HIGHLIGHTS = [
   "Database Google Sheets otomatis & aman per toko",
   "Kelola stok, kasbon pelanggan & laba bersih real-time",
 ];
+
 export default function LicenseGate({ children }) {
   const [account, setAccount] = useState(() => getSavedLicense());
   const [mode, setMode] = useState("login");
@@ -69,7 +70,6 @@ export default function LicenseGate({ children }) {
           namaToko: fresh.namaToko,
           spreadsheetId: fresh.spreadsheetId || cur.spreadsheetId || "",
           apiUrl: CENTRAL_SERVER_URL,
-          demo: false,
         });
       })
       .catch((e) => {
@@ -114,12 +114,11 @@ export default function LicenseGate({ children }) {
           ownerPin: cleanPin,
           spreadsheetId: saved.spreadsheetId || "",
           apiUrl: CENTRAL_SERVER_URL,
-          demo: false,
         });
         await postAction(
-          { username: saved.username, apiUrl: CENTRAL_SERVER_URL, demo: false },
+          { username: saved.username, apiUrl: CENTRAL_SERVER_URL },
           "saveSettings",
-          { namaToko: saved.namaToko, ownerPin: cleanPin }
+          { namaToko: saved.namaToko, jenisUsaha, ownerPin: cleanPin }
         );
         setAccount(saved);
         toast.success(`Toko "${saved.namaToko}" berhasil didaftarkan & database siap!`);
@@ -127,15 +126,19 @@ export default function LicenseGate({ children }) {
         const saved = await loginStoreAccount({ username, password });
         const cur = loadSettings();
         let activePin = cur.ownerPin || getOwnerPin();
+        let activeJenisUsaha = cur.jenisUsaha || "otomotif";
         try {
           const remote = await fetchAll({
             username: saved.username,
             apiUrl: CENTRAL_SERVER_URL,
-            demo: false,
           });
           if (remote?.pengaturan?.ownerPin) {
             activePin = String(remote.pengaturan.ownerPin).trim();
             setOwnerPin(activePin);
+          }
+          if (remote?.pengaturan?.jenisUsaha) {
+            activeJenisUsaha = String(remote.pengaturan.jenisUsaha).trim();
+            applyBusinessPreset(activeJenisUsaha);
           }
         } catch {}
 
@@ -154,10 +157,10 @@ export default function LicenseGate({ children }) {
           ...cur,
           username: saved.username,
           namaToko: saved.namaToko,
+          jenisUsaha: activeJenisUsaha,
           ownerPin: activePin,
           spreadsheetId: saved.spreadsheetId || cur.spreadsheetId || "",
           apiUrl: CENTRAL_SERVER_URL,
-          demo: false,
         });
         setCashierMode(loginRole === "kasir");
         setAccount(saved);
@@ -459,6 +462,7 @@ export default function LicenseGate({ children }) {
                 {err}
               </div>
             )}
+
             <Button
               type="submit"
               disabled={loading}
