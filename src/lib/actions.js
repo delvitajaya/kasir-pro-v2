@@ -22,6 +22,16 @@ export const applyAction = (d, action, data) => {
         riwayatBayar: data.dp > 0 ? [{ tanggal: data.tanggal, jumlah: data.dp, ket: "DP" }] : [],
       });
     }
+  } else if (action === "voidSale") {
+    const targetSale = (d.penjualan || []).find((s) => same(s.idTransaksi, data.idTransaksi));
+    if (targetSale) {
+      (targetSale.items || []).forEach((it) => {
+        const p = d.produk.find((x) => same(x.barcode, it.barcode));
+        if (p) p.stok = Number(p.stok) + (Number(it.qty) || 0);
+      });
+      d.penjualan = (d.penjualan || []).filter((s) => !same(s.idTransaksi, data.idTransaksi));
+      d.kasbon = (d.kasbon || []).filter((k) => !same(k.idTransaksi, data.idTransaksi));
+    }
   } else if (action === "createPurchase") {
     data.items.forEach((it) => {
       const p = d.produk.find((x) => same(x.barcode, it.barcode));
