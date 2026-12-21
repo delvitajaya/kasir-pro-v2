@@ -1,7 +1,10 @@
-import { useMemo, useState } from "react";
-import { TrendingUp, Wallet, CalendarDays, ChevronRight, CreditCard, AlertCircle, Share2, BarChart3, Award } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { TrendingUp, Wallet, CalendarDays, ChevronRight, CreditCard, AlertCircle, Share2, BarChart3, Award, RotateCcw } from "lucide-react";
+import { toast } from "sonner";
 import { useData } from "../../context/DataContext";
 import { rupiah, tanggalID } from "../../lib/format";
+import { isCashierMode } from "../../lib/ownerLock";
+import { errMsg } from "../../lib/api";
 import ReceiptModal from "../ReceiptModal";
 import CashKasbonSummary from "./CashKasbonSummary";
 import BestSellerChart from "./BestSellerChart";
@@ -35,12 +38,38 @@ const METHOD_CLS = { Tunai: "bg-green-100 text-green-800", QRIS: "bg-violet-100 
 const METHOD_BAR = { Tunai: "bg-emerald-500", QRIS: "bg-violet-500", Transfer: "bg-blue-500", Kasbon: "bg-amber-500" };
 
 export default function LaporanTab() {
-  const { penjualan, settings } = useData();
+  const { penjualan, settings, act } = useData();
   const [sale, setSale] = useState(null);
   const [filter, setFilter] = useState("semua");
+  const [locked, setLocked] = useState(() => isCashierMode());
+  const [voidingId, setVoidingId] = useState("");
   const now = new Date();
   const [selectedMonth, setSelectedMonth] = useState(() => toMonthKey(now));
   const [activeDay, setActiveDay] = useState(null);
+
+  useEffect(() => {
+    const sync = () => setLocked(isCashierMode());
+    window.addEventListener("kasir_owner_lock_changed", sync);
+    return () => window.removeEventListener("kasir_owner_lock_changed", sync);
+  }, []);
+  const handleVoidSale = async (e, trx) => {
+    e.stopPropagation();
+    if (locked) return toast.error("Hanya Owner yang dapat membatalkan transaksi!");
+    const ok = window.confirm(
+      `Batalkan (Void) nota ${trx.idTransaksi} senilai ${rupiah(trx.total)}?\n\nStok barang akan otomatis dikembalikan ke gudang.`
+    );
+    if (!ok) return;
+
+    setVoidingId(trx.idTransaksi);
+    try {
+      await act("voidSale", { idTransaksi: trx.idTransaksi });
+      toast.success(`Transaksi ${trx.idTransaksi} dibatalkan & stok dikembalikan!`);
+    } catch (err) {
+      toast.error("Gagal membatalkan transaksi: " + errMsg(err));
+    } finally {
+      setVoidingId("");
+    }
+  };
 
   const sum = (arr, k) => arr.reduce((a, s) => a + (Number(s[k]) || 0), 0);
   const today = useMemo(() => penjualan.filter((s) => sameDay(new Date(s.tanggal), now)), [penjualan]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -89,7 +118,6 @@ export default function LaporanTab() {
     const list = Object.values(map);
     return { list, maxOmzet: Math.max(...list.map((i) => i.omzet), 1) };
   }, [monthSales, selectedMonth]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const topMonthlyParts = useMemo(() => {
     const map = {};
     monthSales.forEach((s) => {
@@ -125,12 +153,13 @@ export default function LaporanTab() {
       `Piutang Kasbon Baru: ${rupiah(monthlyStats.sisaPiutang)}`,
       ``,
       `*Metode Bayar:* Tunai ${rupiah(monthlyStats.perMetode.Tunai || 0)} | QRIS ${rupiah(monthlyStats.perMetode.QRIS || 0)} | Transfer ${rupiah(monthlyStats.perMetode.Transfer || 0)} | Kasbon ${rupiah(monthlyStats.perMetode.Kasbon || 0)}`,
-      topText ? `\n**Top Produk Terlaris:*\n${topText}` : "",
+      topText ? `\n*Top Produk Terlaris:*\n${topText}` : "",
     ].filter(Boolean).join("\n");
-    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
+    window.open(`https://wa.me{encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
   };
 
   const selectedDayInfo = activeDay ? dailyChart.list.find((d) => d.day === activeDay) : null;
+
   return (
     <div className="space-y-6">
       <div className="grid gap-3 md:grid-cols-2">
@@ -139,12 +168,11 @@ export default function LaporanTab() {
       </div>
 
       <CashKasbonSummary />
-
       <div className="rounded-3xl border bg-white p-4 shadow-xs sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-700">Monthly Report</p>
-            <h2 className="text-xl font-extrabold tracking-tight text-slate-900">Laporan & Diagram — {formatBulanTahun(selectedMonth)}</h2>
+            <h2 className="text-xl font-extrabold tracking-tight text-slate-900">Laporan &amp; Diagram — {formatBulanTahun(selectedMonth)}</h2>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <input type="month" aria-label="Pilih Bulan Laporan" value={selectedMonth} onChange={(e) => { setSelectedMonth(e.target.value); setActiveDay(null); }} className="h-10 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-bold text-slate-800 outline-none focus:border-emerald-600" />
@@ -165,7 +193,7 @@ export default function LaporanTab() {
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <BarChart3 className="h-4 w-4 text-emerald-700" />
-              <h3 className="text-sm font-extrabold text-slate-800">Diagram Tren Omzet & Laba Harian</h3>
+              <h3 className="text-sm font-extrabold text-slate-800">Diagram Tren Omzet &amp; Laba Harian</h3>
             </div>
             <div className="flex items-center gap-3 text-[11px] font-semibold text-slate-600">
               <span className="flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-xs bg-emerald-400" /> Omzet</span>
@@ -182,7 +210,6 @@ export default function LaporanTab() {
               </div>
             </div>
           )}
-
           <div className="overflow-x-auto pb-1">
             <div className="flex h-44 min-w-[540px] items-end gap-1.5 border-b border-slate-200 px-1 pt-4">
               {dailyChart.list.map((d) => {
@@ -205,7 +232,7 @@ export default function LaporanTab() {
               ))}
             </div>
           </div>
-          <p className="mt-2 text-[11px] text-slate-500">Ketuk salah satu batang tanggal di atas untuk melihat rincian omzet & laba hari tersebut.</p>
+          <p className="mt-2 text-[11px] text-slate-500">Ketuk salah satu batang tanggal di atas untuk melihat rincian omzet &amp; laba hari tersebut.</p>
         </div>
 
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
@@ -236,7 +263,6 @@ export default function LaporanTab() {
               })}
             </div>
           </div>
-
           <div className="rounded-2xl border border-slate-100 bg-slate-50/60 p-4">
             <div className="flex items-center gap-2">
               <Award className="h-4 w-4 text-amber-600" />
@@ -277,8 +303,8 @@ export default function LaporanTab() {
         </div>
         <ul data-testid="sales-history-list" className="divide-y overflow-hidden rounded-2xl border bg-white">
           {sortedHistory.map((s) => (
-            <li key={s.idTransaksi}>
-              <button data-testid={`sale-row-${s.idTransaksi}`} onClick={() => setSale(s)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50">
+            <li key={s.idTransaksi} className="flex items-center justify-between pr-2 hover:bg-slate-50">
+              <button data-testid={`sale-row-${s.idTransaksi}`} onClick={() => setSale(s)} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-bold">{s.idTransaksi}</p>
                   <p className="truncate text-xs text-slate-500">{tanggalID(s.tanggal)} · {s.items.length} item{s.namaPelanggan && ` · ${s.namaPelanggan}`}</p>
@@ -287,6 +313,17 @@ export default function LaporanTab() {
                 <span className="w-28 text-right font-mono text-sm font-extrabold">{rupiah(s.total)}</span>
                 <ChevronRight className="h-4 w-4 text-slate-300" />
               </button>
+              {!locked && (
+                <button
+                  type="button"
+                  disabled={voidingId === s.idTransaksi}
+                  onClick={(e) => handleVoidSale(e, s)}
+                  title="Batalkan (Void) transaksi & kembalikan stok"
+                  className="btn-press inline-flex shrink-0 items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-extrabold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" /> Void
+                </button>
+              )}
             </li>
           ))}
           {!sortedHistory.length && <li data-testid="sales-empty-state" className="py-12 text-center text-sm text-slate-500">Belum ada penjualan pada bulan {formatBulanTahun(selectedMonth)}.</li>}
