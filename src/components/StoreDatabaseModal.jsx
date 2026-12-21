@@ -21,27 +21,28 @@ export default function StoreDatabaseModal({ open, onClose }) {
   const datasets = { produk, penjualan, kasbon, pembelian, keuangan };
   const activeRows = datasets[tab] || [];
 
-  const downloadCsv = () => {
-    if (!activeRows.length) {
-      toast.error(`Data ${tab} masih kosong.`);
-      return;
-    }
-    const headers = Object.keys(activeRows[0]).filter((k) => k !== "items" && k !== "riwayatBayar");
-    const csvLines = [
-      headers.join(","),
-      ...activeRows.map((row) =>
-        headers.map((h) => `"${String(row[h] ?? "").replace(/"/g, '""')}"`).join(",")
-      ),
-    ];
-    const blob = new Blob([csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `Database_${settings?.username || "Toko"}_${tab}_${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast.success(`Backup data ${tab} berhasil diunduh!`);
-  };
+const downloadCsv = () => {
+  if (!activeRows.length) {
+    toast.error(`Data ${tab} masih kosong.`);
+    return;
+  }
+  const headers = Object.keys(activeRows[0]).filter((k) => k !== "items" && k !== "riwayatBayar");
+  const csvLines = [
+    headers.join(","),
+    ...activeRows.map((row) =>
+      headers.map((h) => `"${String(row[h] ?? "").replace(/"/g, '""')}"`).join(",")
+    ),
+  ];
+  // Tambahkan \uFEFF (BOM) agar Microsoft Excel membaca kolom & karakter dengan benar
+  const blob = new Blob(["\uFEFF" + csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `Database_${settings?.username || "Toko"}_${tab}_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  toast.success(`Backup data ${tab} berhasil diunduh!`);
+};
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 backdrop-blur-xs">
       <div className="flex max-h-[88vh] w-full max-w-3xl flex-col rounded-3xl border border-slate-200 bg-white shadow-2xl">
