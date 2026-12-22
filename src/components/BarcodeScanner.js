@@ -6,22 +6,34 @@ import { Input } from "./ui/input";
 import { Button } from "./ui/button";
 import { beep } from "../lib/beep";
 
-const FORMATS = [
-  F.EAN_13,
-  F.EAN_8,
-  F.UPC_A,
-  F.UPC_E,
-  F.CODE_128,
-  F.CODE_39,
-  F.CODE_93,
-  F.ITF,
-  F.CODABAR,
-  F.QR_CODE,
-];
+const FORMATS = [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.QR_CODE];
+const NATIVE_FORMATS = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "qr_code"];
+const CAM_CACHE_KEY = "kasir_fast_back_cam_id";
 
-function isValidBarcode(code) {
+// Validasi checksum EAN-13, EAN-8, dan UPC-A untuk cegah salah baca angka
+function isValidChecksum(code) {
   const s = String(code || "").trim();
-  return s.length >= 3 && !/\s/.test(s);
+  if (!/^\d+$/.test(s)) return s.length >= 3 && !/\s/.test(s); // Non-angka (Code128/QR) lolos
+
+  if (s.length === 13) {
+    let sum = 0;
+    for (let i = 0; i < 12; i++) sum += Number(s[i]) * (i % 2 === 0 ? 1 : 3);
+    const check = (10 - (sum % 10)) % 10;
+    return check === Number(s[12]);
+  }
+  if (s.length === 8) {
+    let sum = 0;
+    for (let i = 0; i < 7; i++) sum += Number(s[i]) * (i % 2 === 0 ? 3 : 1);
+    const check = (10 - (sum % 10)) % 10;
+    return check === Number(s[7]);
+  }
+  if (s.length === 12) {
+    let sum = 0;
+    for (let i = 0; i < 11; i++) sum += Number(s[i]) * (i % 2 === 0 ? 3 : 1);
+    const check = (10 - (sum % 10)) % 10;
+    return check === Number(s[11]);
+  }
+  return s.length >= 3;
 }
 
 const Viewfinder = ({ onResult, continuous }) => {
@@ -31,6 +43,7 @@ const Viewfinder = ({ onResult, continuous }) => {
   const [hasTorch, setHasTorch] = useState(false);
   const [zoomLevel, setZoomLevel] = useState(1);
   const [canHardwareZoom, setCanHardwareZoom] = useState(false);
+  const [digitalZoom, setDigitalZoom] = useState(false);
   const trackRef = useRef(null);
   const cb = useRef(onResult);
   const contRef = useRef(continuous);
@@ -54,26 +67,48 @@ const Viewfinder = ({ onResult, continuous }) => {
       } catch {}
     }
   };
+
   useEffect(() => {
     const scanner = new Html5Qrcode("barcode-reader", {
       formatsToSupport: FORMATS,
-      useBarCodeDetectorIfSupported: false,
+      useBarCodeDetectorIfSupported: true,
+      experimentalFeatures: { useBarCodeDetectorIfSupported: true },
       verbose: false,
     });
 
     let done = false;
     let lastAcceptedCode = "";
     let lastAcceptedTime = 0;
+    let pendingCode = "";
+    let pendingCount = 0;
+    let pendingTime = 0;
     let active = true;
+    let rafId = null;
+
+    const cachedCamId = localStorage.getItem(CAM_CACHE_KEY);
+    const cameraConfig = cachedCamId
+      ? { deviceId: { exact: cachedCamId } }
+      : { facingMode: "environment" };
 
     const handleDetected = (text) => {
       const clean = String(text || "").trim();
-      if (!clean || !isValidBarcode(clean)) return;
+      if (!clean || !isValidChecksum(clean)) return;
 
       const now = Date.now();
+      // Wajib konfirmasi 2x pembacaan identik dalam 500ms agar tidak salah baca frame blur
+      if (clean === pendingCode && now - pendingTime < 500) {
+        pendingCount += 1;
+      } else {
+        pendingCode = clean;
+        pendingCount = 1;
+      }
+      pendingTime = now;
+      if (pendingCount < 2) return;
+
+      pendingCount = 0;
       if (contRef.current) {
-        if (clean === lastAcceptedCode && now - lastAcceptedTime < 1200) return;
-        if (now - lastAcceptedTime < 450) return;
+        if (clean === lastAcceptedCode && now - lastAcceptedTime < 1300) return;
+        if (now - lastAcceptedTime < 600) return;
         lastAcceptedCode = clean;
         lastAcceptedTime = now;
         beep();
@@ -86,16 +121,38 @@ const Viewfinder = ({ onResult, continuous }) => {
       }
     };
 
+    const startConfig = {
+      fps: 30,
+      qrbox: (vw, vh) => ({
+        width: Math.min(300, Math.floor(vw * 0.85)),
+        height: Math.min(130, Math.floor(vh * 0.6)),
+      }),
+      disableFlip: true,
+      videoConstraints: {
+        ...cameraConfig,
+        width: { ideal: 1280, min: 720 },
+        height: { ideal: 720, min: 480 },
+      },
+    };
+
     const started = scanner
-      .start(
-        { facingMode: "environment" },
-        {
-          fps: 25,
-          disableFlip: false,
-        },
-        handleDetected,
-        () => {}
-      )
+      .start(cameraConfig, startConfig, handleDetected, () => {})
+      .catch(() => {
+        localStorage.removeItem(CAM_CACHE_KEY);
+        return scanner.start(
+          { facingMode: "environment" },
+          {
+            fps: 30,
+            qrbox: (vw, vh) => ({
+              width: Math.min(300, Math.floor(vw * 0.85)),
+              height: Math.min(130, Math.floor(vh * 0.6)),
+            }),
+            disableFlip: true,
+          },
+          handleDetected,
+          () => {}
+        );
+      })
       .then(async () => {
         if (!active) return;
         const video = document.querySelector("#barcode-reader video");
@@ -103,6 +160,9 @@ const Viewfinder = ({ onResult, continuous }) => {
 
         if (track) {
           trackRef.current = track;
+          const settings = track.getSettings ? track.getSettings() : {};
+          if (settings.deviceId) localStorage.setItem(CAM_CACHE_KEY, settings.deviceId);
+
           const caps = track.getCapabilities ? track.getCapabilities() : {};
           if (caps.torch) setHasTorch(true);
 
@@ -112,20 +172,42 @@ const Viewfinder = ({ onResult, continuous }) => {
 
           if (caps.zoom && caps.zoom.max > caps.zoom.min) {
             setCanHardwareZoom(true);
-            const targetZoom = Math.min(Math.max(1.6, caps.zoom.min || 1), caps.zoom.max);
+            const targetZoom = Math.min(Math.max(2, caps.zoom.min || 1), caps.zoom.max);
             track
               .applyConstraints({ advanced: [{ zoom: targetZoom }] })
               .then(() => setZoomLevel(targetZoom))
-              .catch(() => {});
+              .catch(() => setDigitalZoom(true));
+          } else {
+            setDigitalZoom(true);
           }
         }
 
         if (active) setReady(true);
+
+        if ("BarcodeDetector" in window && video) {
+          try {
+            const detector = new window.BarcodeDetector({ formats: NATIVE_FORMATS });
+            const scanLoop = async () => {
+              if (!active) return;
+              if (video.readyState >= 2) {
+                try {
+                  const codes = await detector.detect(video);
+                  if (codes && codes.length > 0 && codes[0].rawValue) {
+                    handleDetected(codes[0].rawValue);
+                  }
+                } catch {}
+              }
+              rafId = requestAnimationFrame(scanLoop);
+            };
+            rafId = requestAnimationFrame(scanLoop);
+          } catch {}
+        }
       })
       .catch((e) => setErr(String(e?.message || e)));
 
     return () => {
       active = false;
+      if (rafId) cancelAnimationFrame(rafId);
       trackRef.current = null;
       started.then(() => {
         try {
@@ -136,6 +218,7 @@ const Viewfinder = ({ onResult, continuous }) => {
       });
     };
   }, []);
+
   const toggleTorch = async () => {
     const track = trackRef.current;
     if (!track) return;
@@ -173,7 +256,7 @@ const Viewfinder = ({ onResult, continuous }) => {
         onClick={triggerRefocus}
         className={`h-[230px] w-full cursor-pointer overflow-hidden [&_video]:!h-[230px] [&_video]:!w-full [&_video]:!object-cover ${
           ready ? "opacity-100" : "opacity-0"
-        }`}
+        } ${digitalZoom ? "[&_video]:scale-150 [&_video]:origin-center" : ""}`}
       />
       {ready && !err && <div className="scan-laser pointer-events-none" />}
 
