@@ -59,6 +59,7 @@ function readOutbox(s) {
 function writeOutbox(s, list) {
   try { localStorage.setItem(outboxKey(s), JSON.stringify(list)); } catch {}
 }
+
 export const DataProvider = ({ children }) => {
   const [settings, setSettingsState] = useState(loadSettings);
   const [data, setData] = useState(() => readCache(loadSettings()));
@@ -125,6 +126,7 @@ export const DataProvider = ({ children }) => {
       if (id === reqId.current && !silent) setLoading(false);
     }
   }, []);
+
   const flushOutbox = useCallback(async (s = settingsRef.current) => {
     if (getStoreKey(s) === "demo_kasirku") {
       writeOutbox(s, []);
@@ -157,7 +159,11 @@ export const DataProvider = ({ children }) => {
 
       toast.success("Data berhasil disinkronkan ke Cloud!");
       await refresh(s, true);
-    } catch {
+    } catch (e) {
+      const msg = errMsg(e);
+      if (msg.toLowerCase().includes("sesi") || msg.toLowerCase().includes("login")) {
+        toast.warning("Sesi habis — antrean offline tetap aman & akan tersinkron setelah login ulang.");
+      }
       setPending(readOutbox(s).length);
     } finally {
       syncingRef.current = false;
@@ -180,6 +186,7 @@ export const DataProvider = ({ children }) => {
     }, 20000);
     return () => clearInterval(interval);
   }, [refresh, flushOutbox]);
+
   useEffect(() => {
     const onStorage = (e) => {
       if (e.key === cacheKey(settingsRef.current) && e.newValue) {
