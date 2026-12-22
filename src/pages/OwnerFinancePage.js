@@ -106,6 +106,7 @@ function mapSaleWallet(metode) {
   if (m === "qris" || m === "transfer") return "Rekening Bank / QRIS";
   return "Laci Tunai";
 }
+
 export default function OwnerFinancePage() {
   const { penjualan = [], kasbon = [], pembelian = [], keuangan = [], act, loading } = useData();
   const locked = isCashierMode();
@@ -113,6 +114,7 @@ export default function OwnerFinancePage() {
   const [selectedYear, setSelectedYear] = useState(() => new Date().getFullYear());
   const [openAdd, setOpenAdd] = useState(false);
   const [openWithdraw, setOpenWithdraw] = useState(false);
+  const [openOpening, setOpenOpening] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const [form, setForm] = useState({
@@ -131,6 +133,13 @@ export default function OwnerFinancePage() {
     dompetTujuan: "Laci Tunai",
     nominal: 0,
     catatan: "",
+  });
+
+  const [openingForm, setOpeningForm] = useState({
+    tanggal: todayISO(),
+    dompet: "Laci Tunai",
+    nominal: 0,
+    catatan: "Saldo awal toko",
   });
 
   const ledger = useMemo(() => {
@@ -208,6 +217,7 @@ export default function OwnerFinancePage() {
 
     return rows.sort((a, b) => b.tanggal.localeCompare(a.tanggal));
   }, [penjualan, kasbon, pembelian, keuangan]);
+
   const { walletStats, potStats, totalSavings, annualRows, years } = useMemo(() => {
     const wMap = new Map(
       STORE_WALLETS.map((w) => [w, { dompet: w, masuk: 0, keluar: 0, saldo: 0 }])
@@ -235,6 +245,12 @@ export default function OwnerFinancePage() {
           w.saldo += r.nominal;
         }
         if (isSelectedYear && mIdx >= 0 && mIdx < 12) matrix[mIdx].masuk += r.nominal;
+      } else if (r.jenis === "Opening") {
+        const w = wMap.get(r.dompet);
+        if (w) {
+          w.saldo += r.nominal;
+        }
+        // Sengaja tidak dimasukkan ke matrix[mIdx].masuk agar omzet bulanan tetap akurat
       } else if (r.jenis === "Expenses") {
         const w = wMap.get(r.dompet);
         if (w) {
@@ -282,6 +298,7 @@ export default function OwnerFinancePage() {
   }, [ledger, selectedYear]);
 
   if (locked) return <Navigate to="/" replace />;
+
   const openModalWithType = (jenis) => {
     setForm({
       tanggal: todayISO(),
@@ -363,6 +380,32 @@ export default function OwnerFinancePage() {
     }
   };
 
+  const handleSaveOpening = async (e) => {
+    e.preventDefault();
+    if (openingForm.nominal <= 0) return toast.error("Nominal saldo awal harus lebih dari 0");
+    setSaving(true);
+    try {
+      const payload = {
+        id: `KEU-${Date.now()}`,
+        tanggal: openingForm.tanggal,
+        jenis: "Opening",
+        kategori: "Saldo Awal",
+        dompet: openingForm.dompet,
+        dompetTujuan: "",
+        nominal: Number(openingForm.nominal),
+        catatan: openingForm.catatan.trim() || `Saldo awal ${openingForm.dompet}`,
+        dibuatPada: new Date().toISOString(),
+      };
+      await act("createFinance", payload);
+      toast.success(`Saldo awal ${openingForm.dompet} berhasil disimpan`);
+      setOpenOpening(false);
+    } catch (err) {
+      toast.error(errMsg(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleDeleteManual = async (id) => {
     try {
       await act("deleteFinance", { id });
@@ -386,6 +429,7 @@ export default function OwnerFinancePage() {
     a.click();
     URL.revokeObjectURL(url);
   };
+
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-4 pt-4 pb-28 lg:px-7 lg:py-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -407,6 +451,21 @@ export default function OwnerFinancePage() {
             className="btn-press h-10 rounded-xl bg-rose-600 text-xs font-extrabold text-white shadow-2xs hover:bg-rose-700"
           >
             <Plus className="mr-1.5 h-4 w-4" /> Catat Biaya / Gaji
+          </Button>
+          <Button
+            onClick={() => {
+              setOpeningForm({
+                tanggal: todayISO(),
+                dompet: "Laci Tunai",
+                nominal: 0,
+                catatan: "Saldo awal toko",
+              });
+              setOpenOpening(true);
+            }}
+            variant="outline"
+            className="btn-press h-10 rounded-xl border-emerald-200 bg-emerald-50/70 text-xs font-extrabold text-emerald-700 hover:bg-emerald-100"
+          >
+            <Wallet className="mr-1.5 h-4 w-4" /> Saldo Awal
           </Button>
           <Button
             onClick={() => openModalWithType("Transfer")}
@@ -610,7 +669,7 @@ export default function OwnerFinancePage() {
               <div className="flex shrink-0 items-center gap-2">
                 <span
                   className={`font-mono-code font-extrabold ${
-                    r.jenis === "Income"
+                    r.jenis === "Income" || r.jenis === "Opening"
                       ? "text-emerald-600"
                       : r.jenis === "Transfer"
                       ? "text-slate-700"
@@ -619,7 +678,11 @@ export default function OwnerFinancePage() {
                       : "text-rose-600"
                   }`}
                 >
-                  {r.jenis === "Income" ? "+" : r.jenis === "Expenses" ? "-" : ""}
+                  {r.jenis === "Income" || r.jenis === "Opening"
+                    ? "+"
+                    : r.jenis === "Expenses"
+                    ? "-"
+                    : ""}
                   {rupiah(Math.abs(r.nominal))}
                 </span>
                 {!r.auto && (
@@ -798,6 +861,79 @@ export default function OwnerFinancePage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={openOpening} onOpenChange={setOpenOpening}>
+        <DialogContent className="rounded-3xl sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-extrabold">Input Saldo Awal Dompet</DialogTitle>
+            <DialogDescription className="text-xs">
+              Menambah saldo awal dompet tanpa mengubah perhitungan omzet &amp; laba bulanan.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSaveOpening} className="space-y-3">
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <Label className="text-xs font-bold">Pilih Dompet</Label>
+                <select
+                  value={openingForm.dompet}
+                  onChange={(e) => setOpeningForm({ ...openingForm, dompet: e.target.value })}
+                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold focus:border-emerald-600 focus:outline-none"
+                >
+                  {STORE_WALLETS.map((w) => (
+                    <option key={w} value={w}>
+                      {w}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-bold">Tanggal</Label>
+                <Input
+                  type="date"
+                  value={openingForm.tanggal}
+                  onChange={(e) => setOpeningForm({ ...openingForm, tanggal: e.target.value })}
+                  className="h-10 bg-white"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs font-bold">Nominal Saldo Awal (Rp)</Label>
+              <Input
+                inputMode="numeric"
+                placeholder="0"
+                value={openingForm.nominal ? openingForm.nominal.toLocaleString("id-ID") : ""}
+                onChange={(e) =>
+                  handleMoneyChange(e, (num) => setOpeningForm({ ...openingForm, nominal: num }))
+                }
+                className="h-11 font-mono-code text-base font-extrabold"
+                required
+              />
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs font-bold">Catatan (opsional)</Label>
+              <Input
+                placeholder="Contoh: Uang modal awal di laci"
+                value={openingForm.catatan}
+                onChange={(e) => setOpeningForm({ ...openingForm, catatan: e.target.value })}
+                className="h-10 bg-white"
+              />
+            </div>
+
+            <Button
+              type="submit"
+              disabled={saving}
+              className="btn-press h-11 w-full rounded-xl bg-emerald-600 font-extrabold text-white hover:bg-emerald-700"
+            >
+              {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Simpan Saldo Awal
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={openWithdraw} onOpenChange={setOpenWithdraw}>
         <DialogContent className="rounded-3xl sm:max-w-md">
           <DialogHeader>
