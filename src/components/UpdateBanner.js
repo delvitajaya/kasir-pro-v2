@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Download, X } from "lucide-react";
+import { APP_VERSION } from "../lib/appVersion";
 
-const CURRENT_VERSION = "2.0.0"; // Samakan dengan versi aplikasi yang sedang di-build
+const APP_VERSION = "2.0.0"; // Samakan dengan versi aplikasi yang sedang di-build
 const VERSION_URL = "https://DOMAIN-VERCEL-KAMU.vercel.app/version.json";
 
 export default function UpdateBanner() {
