@@ -1,5 +1,5 @@
 import { loadSettings, saveSettings } from "./settings";
-import { CENTRAL_SERVER_URL, getSavedLicense } from "./license";
+import { CENTRAL_SERVER_URL, getSavedLicense, getSessionToken, clearSavedLicense } from "./license";
 
 const num = (v) => Number(v) || 0;
 const pick = (o, keys, def) => {
@@ -77,6 +77,7 @@ export const normKasbon = (k, i) => {
     jatuhTempo: String(pick(k, ["jatuhTempo", "tempo", "dueDate"], "")).slice(0, 10),
   };
 };
+
 export const normPurchase = (b) => {
   const items = toArr(b?.items).map((i) => ({
     ...i,
@@ -128,9 +129,18 @@ const getActiveUsername = (settings) => {
     .toLowerCase();
 };
 
+const handleUnauthorized = (message) => {
+  clearSavedLicense();
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("kasir_session_expired", { detail: message }));
+  }
+  throw new Error(message || "Sesi berakhir atau tidak valid. Silakan login ulang.");
+};
+
 export const fetchAll = async (settings) => {
   const username = getActiveUsername(settings);
-  if (!username) {
+  const token = getSessionToken();
+  if (!username || !token) {
     return normalize({
       produk: [],
       penjualan: [],
@@ -140,10 +150,13 @@ export const fetchAll = async (settings) => {
       pengaturan: {},
     });
   }
-  const url = `${CENTRAL_SERVER_URL}?action=fetch&username=${encodeURIComponent(username)}&t=${Date.now()}`;
+  const url = `${CENTRAL_SERVER_URL}?action=fetch&username=${encodeURIComponent(username)}&token=${encodeURIComponent(token)}&t=${Date.now()}`;
   const response = await fetch(url, { method: "GET", redirect: "follow" });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const data = await response.json();
+  if (data.status === "unauthorized") {
+    handleUnauthorized(data.message);
+  }
   if (data.status && data.status !== "success") {
     throw new Error(data.message || "Gagal memuat data");
   }
@@ -155,8 +168,9 @@ export const fetchAll = async (settings) => {
 
 export const postAction = async (settings, action, data, extra = {}) => {
   const username = getActiveUsername(settings);
-  if (!username) throw new Error("Sesi akun toko tidak ditemukan. Silakan login ulang.");
-  const payload = JSON.stringify({ username, action, data, ...extra });
+  const token = getSessionToken();
+  if (!username || !token) throw new Error("Sesi akun toko tidak ditemukan. Silakan login ulang.");
+  const payload = JSON.stringify({ username, token, action, data, ...extra });
   const response = await fetch(CENTRAL_SERVER_URL, {
     method: "POST",
     redirect: "follow",
@@ -164,14 +178,21 @@ export const postAction = async (settings, action, data, extra = {}) => {
     body: payload,
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return response.json();
+  const result = await response.json();
+  if (result.status === "unauthorized") {
+    handleUnauthorized(result.message);
+  }
+  return result;
 };
+
 export const postBatchSync = async (settings, items) => {
   const username = getActiveUsername(settings);
-  if (!username) throw new Error("Sesi akun toko tidak ditemukan. Silakan login ulang.");
-  
+  const token = getSessionToken();
+  if (!username || !token) throw new Error("Sesi akun toko tidak ditemukan. Silakan login ulang.");
+
   const payload = JSON.stringify({
     username,
+    token,
     action: "batchSync",
     items: items.map((job) => ({
       queueId: job.id,
@@ -190,6 +211,9 @@ export const postBatchSync = async (settings, items) => {
 
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const result = await response.json();
+  if (result.status === "unauthorized") {
+    handleUnauthorized(result.message);
+  }
   if (result.status && result.status !== "success") {
     throw new Error(result.message || "Gagal sinkronisasi batch");
   }
