@@ -19,7 +19,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import {
-  clearSavedLicense,
   enterDemoMode,
   getDeviceId,
   getSavedLicense,
@@ -43,6 +42,7 @@ const HIGHLIGHTS = [
   "Cetak struk thermal Bluetooth 58mm, laci otomatis & kirim nota WA",
   "Kelola stok, kasbon cicilan, tutup shift kasir & laporan laba bersih",
 ];
+
 export default function LicenseGate({ children }) {
   const [account, setAccount] = useState(() => getSavedLicense());
   const [mode, setMode] = useState("login");
@@ -60,33 +60,12 @@ export default function LicenseGate({ children }) {
   const deviceId = getDeviceId();
 
   useEffect(() => {
-    const existing = getSavedLicense();
-    if (!existing || !existing.password || existing.demo || !navigator.onLine) return;
-    loginStoreAccount({ username: existing.username, password: existing.password })
-      .then((fresh) => {
-        setAccount(fresh);
-        const cur = loadSettings();
-        saveSettings({
-          ...cur,
-          username: fresh.username,
-          namaToko: fresh.namaToko,
-          spreadsheetId: fresh.spreadsheetId || cur.spreadsheetId || "",
-          apiUrl: CENTRAL_SERVER_URL,
-        });
-      })
-      .catch((e) => {
-        const msg = e?.message || "";
-        if (
-          msg.includes("dinonaktifkan") ||
-          msg.includes("habis") ||
-          msg.includes("tidak valid") ||
-          msg.includes("maksimal")
-        ) {
-          clearSavedLicense();
-          setAccount(null);
-          setErr(msg);
-        }
-      });
+    const onExpired = (e) => {
+      setAccount(null);
+      setErr(e?.detail || "Sesi berakhir. Silakan login ulang.");
+    };
+    window.addEventListener("kasir_session_expired", onExpired);
+    return () => window.removeEventListener("kasir_session_expired", onExpired);
   }, []);
 
   const handleStartDemo = () => {
@@ -94,6 +73,7 @@ export default function LicenseGate({ children }) {
     setAccount(demoAcc);
     toast.success("Mode Demo Gratis aktif — silakan coba seluruh fitur kasir!");
   };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErr("");
@@ -193,6 +173,7 @@ export default function LicenseGate({ children }) {
   const waHref = `${["https://", "wa.me/"].join("")}${WHATSAPP_ADMIN}?text=${encodeURIComponent(
     `Halo Admin KasirKu Pro, saya ingin memesan Product Key / Lisensi aplikasi kasir. ID Perangkat saya: ${deviceId}`
   )}`;
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-blue-950 to-slate-900 px-4 py-6 sm:py-10 flex items-center justify-center">
       <div className="w-full max-w-5xl overflow-hidden rounded-3xl border border-white/10 bg-white shadow-2xl lg:grid lg:grid-cols-12">
