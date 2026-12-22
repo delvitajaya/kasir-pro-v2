@@ -128,21 +128,25 @@ export default function LicenseGate({ children }) {
         } catch {}
         if (loginRole === "owner") {
           const enteredPin = ownerPinInput.trim();
-          if (!activePin || activePin === "0000") {
-            setOwnerPin(enteredPin);
-            activePin = enteredPin;
-          } else if (enteredPin !== activePin) {
+          const verify = await postAction(
+            { username: saved.username, apiUrl: CENTRAL_SERVER_URL },
+            "verifyOwnerPin",
+            { pin: enteredPin }
+          );
+          if (!verify?.valid) {
             setLoading(false);
-            setErr("PIN Owner salah! Periksa kembali PIN yang didaftarkan.");
+            setErr(verify?.message || "PIN Owner salah! Periksa kembali PIN yang didaftarkan.");
             return;
           }
+          setOwnerPin(enteredPin);
+          activePin = enteredPin;
         }
         saveSettings({
           ...cur,
           username: saved.username,
           namaToko: saved.namaToko,
           jenisUsaha: activeJenisUsaha,
-          ownerPin: activePin,
+          ...(loginRole === "owner" ? { ownerPin: activePin } : {}),
           spreadsheetId: saved.spreadsheetId || cur.spreadsheetId || "",
           apiUrl: CENTRAL_SERVER_URL,
         });
