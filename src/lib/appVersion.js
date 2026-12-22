@@ -3,7 +3,7 @@ export const APP_VERSION = "2.0.0";
 const LOOP_GUARD_KEY = "kasirku_update_attempted_version";
 
 // Ganti dengan URL Vercel kamu agar versi .exe / .apk bisa cek update ke server
-const REMOTE_VERSION_URL = "https://DOMAIN-VERCEL-KAMU.vercel.app/version.json";
+const REMOTE_VERSION_URL = "https://kasir-pro-v2-mocha.vercel.app//version.json";
 
 function getVersionUrl() {
   const isLocalNative =
