@@ -2,13 +2,26 @@ export const APP_VERSION = "2.0.0";
 
 const LOOP_GUARD_KEY = "kasirku_update_attempted_version";
 
+// Ganti dengan URL Vercel kamu agar versi .exe / .apk bisa cek update ke server
+const REMOTE_VERSION_URL = "https://DOMAIN-VERCEL-KAMU.vercel.app/version.json";
+
+function getVersionUrl() {
+  const isLocalNative =
+    typeof window !== "undefined" &&
+    (window.location.protocol === "file:" ||
+      window.location.protocol === "capacitor:" ||
+      window.location.hostname === "localhost");
+  return isLocalNative ? REMOTE_VERSION_URL : "/version.json";
+}
+
 export async function checkForAppUpdate() {
   if (typeof navigator !== "undefined" && !navigator.onLine) {
     return { status: "offline", currentVersion: APP_VERSION };
   }
 
   try {
-    const res = await fetch(`/version.json?t=${Date.now()}`, {
+    const baseUrl = getVersionUrl();
+    const res = await fetch(`${baseUrl}?t=${Date.now()}`, {
       cache: "no-store",
       headers: { "Cache-Control": "no-cache" },
     });
@@ -37,6 +50,8 @@ export async function checkForAppUpdate() {
       currentVersion: APP_VERSION,
       latestVersion,
       notes: remote?.notes || "",
+      apkUrl: remote?.apkUrl || "",
+      exeUrl: remote?.exeUrl || "",
     };
   } catch {
     return { status: "error", currentVersion: APP_VERSION };
