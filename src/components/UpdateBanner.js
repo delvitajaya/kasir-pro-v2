@@ -3,7 +3,7 @@ import { Download, X } from "lucide-react";
 import { APP_VERSION } from "../lib/appVersion";
 
 const APP_VERSION = "2.0.0"; // Samakan dengan versi aplikasi yang sedang di-build
-const VERSION_URL = "https://DOMAIN-VERCEL-KAMU.vercel.app/version.json";
+const VERSION_URL = "https://kasir-pro-v2-mocha.vercel.app/version.json";
 
 export default function UpdateBanner() {
   const [info, setInfo] = useState(null);
