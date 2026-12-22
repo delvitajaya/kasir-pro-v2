@@ -19,6 +19,7 @@ import {
   PauseCircle,
   PlayCircle,
   Clock,
+  Plus,
 } from "lucide-react";
 import { Input } from "../components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "../components/ui/sheet";
@@ -32,7 +33,6 @@ import { openCashDrawer } from "../lib/receipt";
 import { loadHeldCarts, addHeldCart, removeHeldCart } from "../lib/holdCart";
 import BarcodeScanner from "../components/BarcodeScanner";
 import ReceiptModal from "../components/ReceiptModal";
-import ProductTile from "../components/pos/ProductTile";
 import CartList from "../components/pos/CartList";
 import PaymentPanel from "../components/pos/PaymentPanel";
 import CloseShiftModal from "../components/pos/CloseShiftModal";
@@ -76,6 +76,7 @@ const buildSale = (cart, total, pay, mode) => {
     jatuhTempo: kasbon ? pay.tempo || addDaysISO(14) : "",
   };
 };
+
 export default function POSPage() {
   const {
     produk,
@@ -131,11 +132,13 @@ export default function POSPage() {
   const [holdOpen, setHoldOpen] = useState(false);
   const [heldCarts, setHeldCarts] = useState(() => loadHeldCarts());
   const [categories, setCategories] = useState(() => loadCategories(produk));
+  const [activeIdx, setActiveIdx] = useState(0);
 
   const total = cart.reduce((a, i) => a + i.qty * i.hargaJual, 0);
   const totalUmum = cart.reduce((a, i) => a + i.qty * priceOf(i, "Umum"), 0);
   const totalGrosir = cart.reduce((a, i) => a + i.qty * priceOf(i, "Bengkel"), 0);
   const count = cart.reduce((a, i) => a + i.qty, 0);
+
   const mobilList = useMemo(() => {
     if (!isOtomotif) return ["Semua"];
     const set = new Set(
@@ -146,23 +149,27 @@ export default function POSPage() {
     return ["Semua", ...Array.from(set).sort()];
   }, [produk, isOtomotif]);
 
-  const list = useMemo(() => {
+  const suggestions = useMemo(() => {
     const s = q.toLowerCase().trim();
-    return produk.filter(
-      (p) =>
-        (kat === "Semua" || p.kategori === kat) &&
-        (!isOtomotif || cocokMobil(p, mobil)) &&
-        (!s ||
-          p.namaProduk.toLowerCase().includes(s) ||
-          p.barcode.includes(s) ||
-          (isOtomotif && p.tipeMobil.toLowerCase().includes(s)) ||
-          (isOtomotif &&
-            p.nomorPart
-              .toLowerCase()
-              .replace(/[\s-]/g, "")
-              .includes(s.replace(/[\s-]/g, ""))))
-    );
+    if (!s) return [];
+    const sClean = s.replace(/[\s-]/g, "");
+    return produk
+      .filter(
+        (p) =>
+          (kat === "Semua" || p.kategori === kat) &&
+          (!isOtomotif || cocokMobil(p, mobil)) &&
+          (p.namaProduk.toLowerCase().includes(s) ||
+            p.barcode.includes(s) ||
+            (isOtomotif && p.tipeMobil.toLowerCase().includes(s)) ||
+            (isOtomotif &&
+              p.nomorPart.toLowerCase().replace(/[\s-]/g, "").includes(sClean)))
+      )
+      .slice(0, 8);
   }, [produk, q, kat, mobil, isOtomotif]);
+
+  useEffect(() => {
+    setActiveIdx(0);
+  }, [q, kat, mobil]);
 
   const setMode = (m) => {
     setModeState(m);
@@ -182,6 +189,15 @@ export default function POSPage() {
     });
   };
 
+  const pickFromAutocomplete = (p) => {
+    beep();
+    add(p);
+    toast.success(`${p.namaProduk} ditambahkan`, { duration: 1000 });
+    setQ("");
+    setActiveIdx(0);
+    setTimeout(() => searchInputRef.current?.focus(), 20);
+  };
+
   const setQty = (barcode, qty) => {
     const p = produk.find((x) => x.barcode === barcode);
     if (p && qty > p.stok) return toast.error(`Stok tidak cukup (sisa ${p.stok})`);
@@ -199,6 +215,7 @@ export default function POSPage() {
       )
     );
   };
+
   const remove = (barcode) => setCart(cart.filter((i) => i.barcode !== barcode));
 
   const handleHoldCurrentCart = () => {
@@ -244,6 +261,7 @@ export default function POSPage() {
     add(p);
     toast.success(`${p.namaProduk} ditambahkan`, { duration: 1200 });
   };
+
   const focusToPayment = () => {
     if (!cart.length) return;
     if (!desktop) setSheet(true);
@@ -256,6 +274,19 @@ export default function POSPage() {
         document.querySelector('[data-testid="checkout-submit-button"]')?.focus();
       }
     }, 60);
+  };
+
+  const onSearchKeyDown = (e) => {
+    if (!suggestions.length) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActiveIdx((i) => (i + 1) % suggestions.length);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActiveIdx((i) => (i - 1 + suggestions.length) % suggestions.length);
+    } else if (e.key === "Escape") {
+      setQ("");
+    }
   };
 
   const onSearchEnter = (e) => {
@@ -273,10 +304,10 @@ export default function POSPage() {
       beep();
       byBarcode(trimmed);
       setQ("");
-    } else if (list.length === 1) {
-      beep();
-      add(list[0]);
-      setQ("");
+    } else if (suggestions.length > 0) {
+      pickFromAutocomplete(suggestions[activeIdx] || suggestions[0]);
+    } else {
+      toast.error(`Produk "${trimmed}" tidak ditemukan`);
     }
   };
 
@@ -296,6 +327,7 @@ export default function POSPage() {
     setModeState("Umum");
     setTimeout(() => searchInputRef.current?.focus(), 60);
   };
+
   const scanRef = useRef({
     byBarcode,
     scan,
@@ -382,6 +414,7 @@ export default function POSPage() {
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, []);
+
   const checkout = async () => {
     if (!cart.length) return toast.error("Keranjang kosong");
     if (pay.metode === "Tunai" && (!pay.uang || pay.uang <= 0))
@@ -410,7 +443,7 @@ export default function POSPage() {
     }
   };
 
-  const cartPanel = (
+  const priceAndPaymentPanel = (
     <div className="space-y-4">
       <div className="rounded-2xl border border-blue-200 bg-gradient-to-br from-slate-900 to-blue-950 p-4 text-white shadow-sm">
         <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-blue-300">
@@ -424,20 +457,40 @@ export default function POSPage() {
         </p>
       </div>
 
-      <CartList cart={cart} setQty={setQty} setPrice={setPrice} remove={remove} />
-
       <div className="space-y-1.5">
         <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
           Jenis Harga &amp; Simulasi Total
         </p>
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" data-testid="price-mode-umum" onClick={() => setMode("Umum")} className={`btn-press flex flex-col items-start rounded-xl border-2 p-2.5 text-left transition-all ${mode === "Umum" ? "border-blue-600 bg-blue-50/60 shadow-2xs" : "border-slate-200 bg-white hover:border-slate-300"}`}>
-            <span className="flex items-center gap-1.5 text-[11px] font-extrabold text-slate-800"><Tag className="h-3.5 w-3.5 text-blue-600" /> Harga Umum</span>
-            <span className="mt-1 font-mono-code text-sm font-extrabold text-slate-900">{rupiah(totalUmum)}</span>
+          <button
+            type="button"
+            data-testid="price-mode-umum"
+            onClick={() => setMode("Umum")}
+            className={`btn-press flex flex-col items-start rounded-xl border-2 p-2.5 text-left transition-all ${
+              mode === "Umum" ? "border-blue-600 bg-blue-50/60 shadow-2xs" : "border-slate-200 bg-white hover:border-slate-300"
+            }`}
+          >
+            <span className="flex items-center gap-1.5 text-[11px] font-extrabold text-slate-800">
+              <Tag className="h-3.5 w-3.5 text-blue-600" /> Harga Umum
+            </span>
+            <span className="mt-1 font-mono-code text-sm font-extrabold text-slate-900">
+              {rupiah(totalUmum)}
+            </span>
           </button>
-          <button type="button" data-testid="price-mode-bengkel" onClick={() => setMode("Bengkel")} className={`btn-press flex flex-col items-start rounded-xl border-2 p-2.5 text-left transition-all ${mode === "Bengkel" ? "border-amber-500 bg-amber-50/70 shadow-2xs" : "border-slate-200 bg-white hover:border-slate-300"}`}>
-            <span className="flex items-center gap-1.5 text-[11px] font-extrabold text-slate-800"><Store className="h-3.5 w-3.5 text-amber-600" /> {secondPriceLabel}</span>
-            <span className="mt-1 font-mono-code text-sm font-extrabold text-slate-900">{rupiah(totalGrosir)}</span>
+          <button
+            type="button"
+            data-testid="price-mode-bengkel"
+            onClick={() => setMode("Bengkel")}
+            className={`btn-press flex flex-col items-start rounded-xl border-2 p-2.5 text-left transition-all ${
+              mode === "Bengkel" ? "border-amber-500 bg-amber-50/70 shadow-2xs" : "border-slate-200 bg-white hover:border-slate-300"
+            }`}
+          >
+            <span className="flex items-center gap-1.5 text-[11px] font-extrabold text-slate-800">
+              <Store className="h-3.5 w-3.5 text-amber-600" /> {secondPriceLabel}
+            </span>
+            <span className="mt-1 font-mono-code text-sm font-extrabold text-slate-900">
+              {rupiah(totalGrosir)}
+            </span>
           </button>
         </div>
       </div>
@@ -445,6 +498,7 @@ export default function POSPage() {
       <PaymentPanel total={total} pay={pay} setPay={setPay} onSubmit={checkout} saving={saving} disabled={!cart.length} />
     </div>
   );
+
   return (
     <div className="lg:grid lg:grid-cols-[1fr_410px]">
       <section className="px-4 pt-4 pb-28 lg:px-7 lg:pt-6 lg:pb-8">
@@ -455,7 +509,7 @@ export default function POSPage() {
               {online ? (pending > 0 ? `Sync (${pending})` : "Cloud Online") : `Offline (${pending})`}
             </span>
             <span className="hidden items-center gap-1 rounded-full bg-blue-50 px-2.5 py-1 font-bold text-blue-700 sm:inline-flex">
-              <CheckCircle2 className="h-3.5 w-3.5" /> Scanner Siap
+              <CheckCircle2 className="h-3.5 w-3.5" /> Scan-First Ready
             </span>
             {locked && (
               <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 font-extrabold text-amber-800">
@@ -492,11 +546,73 @@ export default function POSPage() {
           </div>
         )}
 
-        <div className="flex gap-2">
+        {/* SCAN BAR + AUTOCOMPLETE DROPDOWN */}
+        <div className="relative flex gap-2">
           <form onSubmit={onSearchEnter} className="relative flex-1">
             <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <Input ref={searchInputRef} data-testid="pos-search-input" value={q} onChange={(e) => setQ(e.target.value)} className="h-12 rounded-xl border-slate-200 bg-white pl-10 text-sm shadow-2xs focus:border-blue-600" placeholder="Cari / Scan produk · Enter kosong = Lanjut Bayar..." />
+            <Input
+              ref={searchInputRef}
+              autoFocus
+              data-testid="pos-search-input"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={onSearchKeyDown}
+              className="h-12 rounded-xl border-blue-200 bg-white pl-10 text-sm font-medium shadow-xs focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
+              placeholder="Scan barcode atau ketik nama produk / no. part (F2)..."
+            />
+
+            {q.trim().length > 0 && (
+              <div className="absolute inset-x-0 top-[52px] z-40 max-h-80 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl">
+                {suggestions.length > 0 ? (
+                  suggestions.map((p, idx) => {
+                    const inCartQty = cart.find((i) => i.barcode === p.barcode)?.qty || 0;
+                    const active = idx === activeIdx;
+                    return (
+                      <button
+                        key={p.barcode}
+                        type="button"
+                        onMouseEnter={() => setActiveIdx(idx)}
+                        onClick={() => pickFromAutocomplete(p)}
+                        className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${
+                          active ? "bg-blue-50 text-blue-950" : "hover:bg-slate-50"
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-extrabold text-slate-900">
+                            {p.namaProduk}
+                            {inCartQty > 0 && (
+                              <span className="ml-2 rounded-full bg-blue-600 px-2 py-0.5 font-mono-code text-[10px] font-bold text-white">
+                                Di keranjang: {inCartQty}
+                              </span>
+                            )}
+                          </p>
+                          <p className="truncate text-[11px] font-medium text-slate-500">
+                            {p.barcode}
+                            {p.kategori ? ` · ${p.kategori}` : ""}
+                            {isOtomotif && p.tipeMobil ? ` · ${p.tipeMobil}` : ""}
+                            {` · Stok: ${p.stok}`}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span className="font-mono-code text-sm font-extrabold text-blue-700">
+                            {rupiah(priceOf(p, mode))}
+                          </span>
+                          <span className="grid h-7 w-7 place-items-center rounded-lg bg-blue-600 text-white">
+                            <Plus className="h-4 w-4" />
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })
+                ) : (
+                  <p className="py-6 text-center text-xs font-medium text-slate-500">
+                    Produk &ldquo;{q.trim()}&rdquo; tidak ditemukan.
+                  </p>
+                )}
+              </div>
+            )}
           </form>
+
           <button type="button" onClick={triggerDrawer} title="Buka Laci Kasir (F9)" className="btn-press hidden h-12 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-extrabold text-slate-700 shadow-2xs hover:bg-slate-50 lg:flex">
             <Vault className="h-4 w-4 text-blue-600" /> Laci
           </button>
@@ -505,47 +621,38 @@ export default function POSPage() {
           </button>
         </div>
 
+        {/* FILTER CEPAT KATEGORI & MOBIL (UNTUK MEMPERSEMPIT AUTOCOMPLETE) */}
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
           {["Semua", ...categories].map((k) => (
-            <button key={k} type="button" data-testid={`category-filter-${slug(k)}`} onClick={() => setKat(k)} className={`btn-press rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all ${kat === k ? "border-blue-600 bg-blue-600 text-white shadow-2xs" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900"}`}>{k}</button>
+            <button key={k} type="button" data-testid={`category-filter-${slug(k)}`} onClick={() => setKat(k)} className={`btn-press rounded-full border px-3 py-1 text-[11px] font-bold transition-all ${kat === k ? "border-blue-600 bg-blue-600 text-white shadow-2xs" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900"}`}>{k}</button>
           ))}
-          <button type="button" onClick={() => setCatOpen(true)} className="btn-press inline-flex items-center gap-1 rounded-full border border-dashed border-blue-400 bg-blue-50/70 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-100">
-            <Settings2 className="h-3.5 w-3.5" /> Atur Kategori
+          <button type="button" onClick={() => setCatOpen(true)} className="btn-press inline-flex items-center gap-1 rounded-full border border-dashed border-blue-400 bg-blue-50/70 px-3 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-100">
+            <Settings2 className="h-3 w-3" /> Kategori
           </button>
         </div>
 
         {isOtomotif && mobilList.length > 1 && (
-          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-            <Car className="h-4 w-4 shrink-0 text-blue-600" />
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <Car className="h-3.5 w-3.5 shrink-0 text-blue-600" />
             {mobilList.map((m) => (
-              <button key={m} type="button" data-testid={`vehicle-filter-${slug(m)}`} onClick={() => setMobil(m)} className={`btn-press rounded-full border px-3 py-1 text-xs font-bold transition-all ${mobil === m ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"}`}>{m === "Semua" ? "Semua Tipe" : m}</button>
+              <button key={m} type="button" data-testid={`vehicle-filter-${slug(m)}`} onClick={() => setMobil(m)} className={`btn-press rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition-all ${mobil === m ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"}`}>{m === "Semua" ? "Semua Tipe" : m}</button>
             ))}
           </div>
         )}
 
-        <div data-testid="pos-product-grid" className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-          {list.map((p) => (
-            <ProductTile key={p.barcode} p={p} mode={mode} isOtomotif={isOtomotif} inCart={cart.find((i) => i.barcode === p.barcode)?.qty} onAdd={add} />
-          ))}
-        </div>
-
-        {!list.length && (
-          <div data-testid="pos-empty-state" className="card-modern mt-4 py-14 text-center text-sm text-slate-500">
-            {loading ? "Memuat daftar produk..." : produk.length ? "Produk tidak ditemukan dengan kata kunci tersebut." : "Belum ada produk. Tambahkan di menu Stok & Produk."}
-          </div>
-        )}
-      </section>
-      {desktop ? (
-        <aside data-testid="cart-panel" className="sticky top-0 h-screen overflow-y-auto border-l border-slate-200 bg-white p-5 shadow-xs">
+        {/* AREA KERANJANG UTAMA (SCAN-FIRST) */}
+        <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
           <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-3">
             <h2 className="flex items-center gap-2 text-base font-extrabold text-slate-900">
               <ShoppingCart className="h-5 w-5 text-blue-600" />
-              <span>Keranjang</span>
-              <span className="rounded-full bg-blue-50 px-2 py-0.5 font-mono-code text-xs font-extrabold text-blue-700">{count}</span>
+              <span>Daftar Belanja</span>
+              <span className="rounded-full bg-blue-50 px-2 py-0.5 font-mono-code text-xs font-extrabold text-blue-700">
+                {count}
+              </span>
             </h2>
             {cart.length > 0 && (
               <div className="flex items-center gap-2">
-                <button type="button" onClick={handleHoldCurrentCart} className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-xs font-extrabold text-amber-700 hover:bg-amber-100">
+                <button type="button" onClick={handleHoldCurrentCart} className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-extrabold text-amber-700 hover:bg-amber-100">
                   <PauseCircle className="h-3.5 w-3.5" /> Tahan
                 </button>
                 <button type="button" onClick={() => setCart([])} className="inline-flex items-center gap-1 text-xs font-bold text-slate-400 hover:text-rose-600">
@@ -554,7 +661,33 @@ export default function POSPage() {
               </div>
             )}
           </div>
-          {cartPanel}
+
+          {cart.length > 0 ? (
+            <CartList cart={cart} setQty={setQty} setPrice={setPrice} remove={remove} />
+          ) : (
+            <div className="py-16 text-center">
+              <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-slate-100 text-slate-400">
+                <ScanLine className="h-7 w-7" />
+              </div>
+              <p className="mt-3 text-sm font-extrabold text-slate-700">
+                Siap Memindai Barang
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                {loading
+                  ? "Memuat database produk..."
+                  : `${produk.length} produk siap dicari — scan barcode atau ketik di kolom atas.`}
+              </p>
+              <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-500">
+                F2 Cari · F4 Uang · F7 Uang Pas · F8 Bayar · F9 Laci
+              </p>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {desktop ? (
+        <aside data-testid="cart-panel" className="sticky top-0 h-screen overflow-y-auto border-l border-slate-200 bg-white p-5 shadow-xs">
+          {priceAndPaymentPanel}
         </aside>
       ) : (
         <>
@@ -565,17 +698,9 @@ export default function POSPage() {
           <Sheet open={sheet} onOpenChange={setSheet}>
             <SheetContent side="bottom" data-testid="cart-sheet" className="max-h-[90vh] overflow-y-auto rounded-t-3xl">
               <SheetHeader>
-                <SheetTitle className="flex items-center justify-between text-left font-extrabold">
-                  <span>Keranjang Belanja ({count})</span>
-                  {cart.length > 0 && (
-                    <div className="flex items-center gap-2">
-                      <button type="button" onClick={handleHoldCurrentCart} className="rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-extrabold text-amber-700">Tahan</button>
-                      <button type="button" onClick={() => setCart([])} className="text-xs font-bold text-rose-600">Kosongkan</button>
-                    </div>
-                  )}
-                </SheetTitle>
+                <SheetTitle className="text-left font-extrabold">Pembayaran ({count} item)</SheetTitle>
               </SheetHeader>
-              <div className="mt-3">{cartPanel}</div>
+              <div className="mt-3">{priceAndPaymentPanel}</div>
             </SheetContent>
           </Sheet>
         </>
