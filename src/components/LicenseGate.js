@@ -135,6 +135,7 @@ export default function LicenseGate({ children }) {
             { pin: enteredPin }
           );
           if (!verify?.valid) {
+            clearSavedLicense(); // Hapus sesi yang terlanjur tersimpan
             setLoading(false);
             setErr(verify?.message || "PIN Owner salah! Periksa kembali PIN yang didaftarkan.");
             return;
