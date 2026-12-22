@@ -45,15 +45,21 @@ export function getSavedLicense() {
   }
 }
 
+export function getSessionToken() {
+  const saved = getSavedLicense();
+  return saved?.token ? String(saved.token).trim() : "";
+}
+
 export function clearSavedLicense() {
   localStorage.removeItem(LICENSE_STORAGE_KEY);
 }
+
 export function enterDemoMode() {
   const deviceId = getDeviceId();
   const demoAccount = {
     valid: true,
+    token: "DEMO-TOKEN",
     username: "demo_kasirku",
-    password: "",
     namaToko: "Toko Demo KasirKu Pro",
     productKey: "DEMO-MODE",
     spreadsheetId: "",
@@ -80,19 +86,20 @@ export function enterDemoMode() {
   return demoAccount;
 }
 
-async function callAuthApi(paramsObj) {
-  const qs = Object.entries(paramsObj)
-    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v ?? "")}`)
-    .join("&");
-  const res = await fetch(`${CENTRAL_SERVER_URL}?${qs}&t=${Date.now()}`, {
-    method: "GET",
+// Dikirim via POST agar password tidak tercatat di URL / riwayat browser
+async function callAuthApi(payloadObj) {
+  const res = await fetch(CENTRAL_SERVER_URL, {
+    method: "POST",
     redirect: "follow",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify(payloadObj),
   });
   if (!res.ok) throw new Error(`Gagal menghubungi server akun (HTTP ${res.status})`);
   const data = await res.json();
   if (!data.valid) throw new Error(data.message || "Autentikasi gagal.");
   return data;
 }
+
 export async function registerStoreAccount({ productKey, username, password, namaToko }) {
   const deviceId = getDeviceId();
   const platform = getCurrentPlatform();
@@ -108,8 +115,8 @@ export async function registerStoreAccount({ productKey, username, password, nam
 
   const saved = {
     valid: true,
+    token: data.token || "",
     username: data.username,
-    password: String(password || "").trim(),
     namaToko: data.namaToko,
     productKey: data.productKey,
     spreadsheetId: data.spreadsheetId || "",
@@ -147,8 +154,8 @@ export async function loginStoreAccount({ username, password }) {
 
   const saved = {
     valid: true,
+    token: data.token || "",
     username: data.username,
-    password: String(password || "").trim(),
     namaToko: data.namaToko,
     productKey: data.productKey,
     spreadsheetId: data.spreadsheetId || "",
