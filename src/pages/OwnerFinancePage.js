@@ -4,7 +4,9 @@ import { toast } from "sonner";
 import {
   ArrowDownToLine,
   ArrowLeftRight,
+  BarChart3,
   Download,
+  FileText,
   Landmark,
   Loader2,
   PiggyBank,
@@ -66,6 +68,20 @@ const MONTHS_ID = [
   "Nov",
   "Des",
 ];
+const MONTHS_FULL_ID = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember",
+];
 
 const toNum = (v) => Number(String(v).replace(/\D/g, "")) || 0;
 const todayISO = () => new Date().toISOString().slice(0, 10);
@@ -107,11 +123,143 @@ function mapSaleWallet(metode) {
   return "Laci Tunai";
 }
 
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function AnnualCashflowChart({ rows, year }) {
+  const [hovered, setHovered] = useState(null);
+  const maxVal = Math.max(
+    1,
+    ...rows.flatMap((r) => [r.masuk, r.biaya, Math.max(0, r.tabungan)])
+  );
+
+  const chartHeight = 170;
+  const formatShort = (n) => {
+    if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n % 1_000_000 === 0 ? 0 : 1)}jt`;
+    if (n >= 1_000) return `${Math.round(n / 1_000)}rb`;
+    return String(n);
+  };
+
+  return (
+    <div className="rounded-2xl border border-slate-200/80 bg-slate-50/50 p-3.5 sm:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+        <div className="flex items-center gap-2">
+          <div className="grid h-7 w-7 place-items-center rounded-lg bg-blue-50 text-blue-600">
+            <BarChart3 className="h-4 w-4" />
+          </div>
+          <p className="text-xs font-extrabold text-slate-800">
+            Grafik Arus Kas {year}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 text-[11px] font-bold text-slate-600">
+          <span className="flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" /> Masuk
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-sm bg-rose-500" /> Biaya
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-sm bg-blue-500" /> Tabungan
+          </span>
+        </div>
+      </div>
+
+      <div className="relative overflow-x-auto pb-1">
+        <div className="min-w-[540px]">
+          <div
+            className="flex items-end gap-2 border-b border-slate-200 px-1 pt-2"
+            style={{ height: chartHeight + 24 }}
+          >
+            {rows.map((r, idx) => {
+              const hMasuk = Math.round((r.masuk / maxVal) * chartHeight);
+              const hBiaya = Math.round((r.biaya / maxVal) * chartHeight);
+              const hTab = Math.round((Math.max(0, r.tabungan) / maxVal) * chartHeight);
+              const isHover = hovered === idx;
+
+              return (
+                <div
+                  key={r.bulan}
+                  onMouseEnter={() => setHovered(idx)}
+                  onMouseLeave={() => setHovered(null)}
+                  className={`flex flex-1 flex-col items-center justify-end rounded-t-lg px-0.5 transition-colors ${
+                    isHover ? "bg-slate-200/50" : ""
+                  }`}
+                  style={{ height: "100%" }}
+                  title={`${r.bulan} ${year}\nMasuk: ${rupiah(r.masuk)}\nBiaya: ${rupiah(r.biaya)}\nTabungan: ${rupiah(r.tabungan)}\nBersih: ${rupiah(r.bersih)}`}
+                >
+                  <div className="flex items-end gap-[2px]">
+                    <div
+                      className="w-2.5 rounded-t-sm bg-emerald-500 transition-all sm:w-3"
+                      style={{ height: Math.max(r.masuk > 0 ? 3 : 0, hMasuk) }}
+                    />
+                    <div
+                      className="w-2.5 rounded-t-sm bg-rose-500 transition-all sm:w-3"
+                      style={{ height: Math.max(r.biaya > 0 ? 3 : 0, hBiaya) }}
+                    />
+                    <div
+                      className="w-2.5 rounded-t-sm bg-blue-500 transition-all sm:w-3"
+                      style={{ height: Math.max(r.tabungan > 0 ? 3 : 0, hTab) }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="flex gap-2 px-1 pt-1.5">
+            {rows.map((r, idx) => (
+              <div
+                key={r.bulan}
+                className={`flex-1 text-center text-[10px] font-bold ${
+                  hovered === idx ? "text-blue-700" : "text-slate-500"
+                }`}
+              >
+                {r.bulan}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {hovered !== null ? (
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px]">
+          <span className="font-extrabold text-slate-800">
+            {MONTHS_FULL_ID[hovered]} {year}
+          </span>
+          <div className="flex flex-wrap gap-3 font-mono-code font-bold">
+            <span className="text-emerald-600">Masuk: {rupiah(rows[hovered].masuk)}</span>
+            <span className="text-rose-600">Biaya: {rupiah(rows[hovered].biaya)}</span>
+            <span className="text-blue-600">Tabungan: {rupiah(rows[hovered].tabungan)}</span>
+            <span className="text-slate-900">Bersih: {rupiah(rows[hovered].bersih)}</span>
+          </div>
+        </div>
+      ) : (
+        <p className="mt-2 text-right text-[10px] font-semibold text-slate-400">
+          Skala maks: Rp{formatShort(maxVal)} · Arahkan kursor / ketuk batang untuk detail
+        </p>
+      )}
+    </div>
+  );
+}
+
 export default function OwnerFinancePage() {
-  const { penjualan = [], kasbon = [], pembelian = [], keuangan = [], act, loading } = useData();
+  const {
+    penjualan = [],
+    kasbon = [],
+    pembelian = [],
+    keuangan = [],
+    settings = {},
+    act,
+    loading,
+  } = useData();
   const locked = isCashierMode();
 
   const [selectedYear, setSelectedYear] = useState(() => new Date().getFullYear());
+  const [selectedMonth, setSelectedMonth] = useState(() => new Date().getMonth());
   const [openAdd, setOpenAdd] = useState(false);
   const [openWithdraw, setOpenWithdraw] = useState(false);
   const [openOpening, setOpenOpening] = useState(false);
@@ -218,7 +366,7 @@ export default function OwnerFinancePage() {
     return rows.sort((a, b) => b.tanggal.localeCompare(a.tanggal));
   }, [penjualan, kasbon, pembelian, keuangan]);
 
-  const { walletStats, potStats, totalSavings, annualRows, years } = useMemo(() => {
+  const { walletStats, potStats, totalSavings, annualRows, annualTotals, years } = useMemo(() => {
     const wMap = new Map(
       STORE_WALLETS.map((w) => [w, { dompet: w, masuk: 0, keluar: 0, saldo: 0 }])
     );
@@ -250,7 +398,6 @@ export default function OwnerFinancePage() {
         if (w) {
           w.saldo += r.nominal;
         }
-        // Sengaja tidak dimasukkan ke matrix[mIdx].masuk agar omzet bulanan tetap akurat
       } else if (r.jenis === "Expenses") {
         const w = wMap.get(r.dompet);
         if (w) {
@@ -281,8 +428,13 @@ export default function OwnerFinancePage() {
       }
     });
 
+    const totals = { masuk: 0, biaya: 0, tabungan: 0, bersih: 0 };
     matrix.forEach((row) => {
       row.bersih = row.masuk - row.biaya - row.tabungan;
+      totals.masuk += row.masuk;
+      totals.biaya += row.biaya;
+      totals.tabungan += row.tabungan;
+      totals.bersih += row.bersih;
     });
 
     const potsArr = Array.from(pMap.entries()).map(([nama, total]) => ({ nama, total }));
@@ -293,6 +445,7 @@ export default function OwnerFinancePage() {
       potStats: potsArr,
       totalSavings: totSav,
       annualRows: matrix,
+      annualTotals: totals,
       years: Array.from(yearSet).sort((a, b) => b - a),
     };
   }, [ledger, selectedYear]);
@@ -420,6 +573,7 @@ export default function OwnerFinancePage() {
     const lines = [
       header.join(","),
       ...annualRows.map((r) => [r.bulan, r.masuk, r.biaya, r.tabungan, r.bersih].join(",")),
+      ["TOTAL", annualTotals.masuk, annualTotals.biaya, annualTotals.tabungan, annualTotals.bersih].join(","),
     ];
     const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -428,6 +582,220 @@ export default function OwnerFinancePage() {
     a.download = `Laporan-Keuangan-Owner-${selectedYear}.csv`;
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const exportMonthlyPDF = () => {
+    const monthLabel = MONTHS_FULL_ID[selectedMonth];
+    const prefix = `${selectedYear}-${String(selectedMonth + 1).padStart(2, "0")}`;
+    const monthRows = ledger
+      .filter((r) => r.tanggal.startsWith(prefix))
+      .sort((a, b) => a.tanggal.localeCompare(b.tanggal));
+    const summary = annualRows[selectedMonth] || { masuk: 0, biaya: 0, tabungan: 0, bersih: 0 };
+
+    const labaKotorBulan = penjualan
+      .filter((s) => String(s.tanggal || "").startsWith(prefix))
+      .reduce((acc, s) => acc + (Number(s.labaKotor) || 0), 0);
+
+    const maxBar = Math.max(1, summary.masuk, summary.biaya, Math.max(0, summary.tabungan), Math.max(0, labaKotorBulan));
+    const pct = (v) => Math.max(v > 0 ? 2 : 0, Math.round((Math.max(0, v) / maxBar) * 100));
+
+    const namaToko = settings?.namaToko || "Toko KasirKu Pro";
+    const alamatToko = settings?.alamatToko || "";
+    const dicetakPada = new Date().toLocaleString("id-ID");
+
+    const rowsHtml = monthRows.length
+      ? monthRows
+          .map((r) => {
+            const tipe =
+              r.jenis === "Income"
+                ? "Masuk"
+                : r.jenis === "Opening"
+                ? "Saldo Awal"
+                : r.jenis === "Transfer"
+                ? "Transfer"
+                : r.jenis === "Savings"
+                ? "Tabungan"
+                : "Biaya";
+            const color =
+              r.jenis === "Income" || r.jenis === "Opening"
+                ? "#059669"
+                : r.jenis === "Savings"
+                ? "#2563eb"
+                : r.jenis === "Transfer"
+                ? "#475569"
+                : "#e11d48";
+            const sign =
+              r.jenis === "Income" || r.jenis === "Opening"
+                ? "+"
+                : r.jenis === "Expenses"
+                ? "-"
+                : "";
+            const dompetTxt =
+              r.jenis === "Transfer" ? `${r.dompet} -> ${r.dompetTujuan}` : r.dompet;
+
+            return `
+              <tr>
+                <td>${escapeHtml(tanggalID(r.tanggal))}</td>
+                <td>${escapeHtml(tipe)}</td>
+                <td><strong>${escapeHtml(r.kategori)}</strong>${
+              r.catatan ? `<div class="note">${escapeHtml(r.catatan)}</div>` : ""
+            }</td>
+                <td>${escapeHtml(dompetTxt)}</td>
+                <td class="num" style="color:${color};font-weight:700;">${sign}${escapeHtml(
+              rupiah(Math.abs(r.nominal))
+            )}</td>
+              </tr>`;
+          })
+          .join("")
+      : `<tr><td colspan="5" style="text-align:center;padding:24px;color:#64748b;">Tidak ada transaksi tercatat pada ${monthLabel} ${selectedYear}.</td></tr>`;
+
+    const walletsHtml = walletStats
+      .map(
+        (w) => `
+        <div class="wallet-card">
+          <div class="w-label">${escapeHtml(w.dompet)}</div>
+          <div class="w-val">${escapeHtml(rupiah(w.saldo))}</div>
+        </div>`
+      )
+      .join("");
+
+    const win = window.open("", "_blank", "width=920,height=720");
+    if (!win) {
+      toast.error("Pop-up diblokir browser. Izinkan pop-up untuk mencetak PDF.");
+      return;
+    }
+
+    win.document.write(`<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title>Laporan Keuangan ${monthLabel} ${selectedYear} - ${escapeHtml(namaToko)}</title>
+  <style>
+    @page { size: A4; margin: 14mm; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; margin: 0; padding: 0; font-size: 12px; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 16px; }
+    .header h1 { margin: 0; font-size: 20px; font-weight: 800; }
+    .header p { margin: 2px 0 0; color: #475569; font-size: 11px; }
+    .badge { text-align: right; }
+    .badge .period { font-size: 14px; font-weight: 800; color: #1d4ed8; }
+    .badge .sub { font-size: 10px; color: #64748b; }
+    .summary-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 14px; }
+    .card { border: 1px solid #e2e8f0; border-radius: 10px; padding: 9px 10px; background: #f8fafc; }
+    .card .label { font-size: 9px; font-weight: 700; text-transform: uppercase; color: #64748b; }
+    .card .val { margin-top: 4px; font-size: 13px; font-weight: 800; font-family: ui-monospace, SFMono-Regular, monospace; }
+    .chart-box { border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; background: #fff; margin-bottom: 14px; }
+    .chart-title { font-size: 11px; font-weight: 800; text-transform: uppercase; color: #334155; margin-bottom: 10px; }
+    .bar-row { display: grid; grid-template-columns: 125px 1fr 105px; align-items: center; gap: 10px; margin-bottom: 7px; font-size: 11px; }
+    .bar-row:last-child { margin-bottom: 0; }
+    .bar-track { height: 12px; background: #f1f5f9; border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 99px; }
+    .bar-val { text-align: right; font-family: ui-monospace, SFMono-Regular, monospace; font-weight: 700; }
+    .wallet-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+    .wallet-card { border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; }
+    .w-label { font-size: 10px; color: #475569; font-weight: 700; }
+    .w-val { font-size: 13px; font-weight: 800; margin-top: 2px; font-family: ui-monospace, SFMono-Regular, monospace; }
+    h2 { font-size: 12px; font-weight: 800; margin: 14px 0 8px; text-transform: uppercase; letter-spacing: 0.04em; color: #334155; }
+    table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    th { background: #0f172a; color: #fff; text-align: left; padding: 8px; font-size: 10px; text-transform: uppercase; }
+    td { padding: 7px 8px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+    tr:nth-child(even) td { background: #f8fafc; }
+    .num { text-align: right; font-family: ui-monospace, SFMono-Regular, monospace; white-space: nowrap; }
+    .note { font-size: 10px; color: #64748b; margin-top: 2px; }
+    .footer { margin-top: 20px; font-size: 10px; color: #64748b; display: flex; justify-content: space-between; border-top: 1px solid #e2e8f0; padding-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1>${escapeHtml(namaToko)}</h1>
+      ${alamatToko ? `<p>${escapeHtml(alamatToko)}</p>` : ""}
+      <p>Laporan Keuangan Bulanan Owner</p>
+    </div>
+    <div class="badge">
+      <div class="period">${monthLabel} ${selectedYear}</div>
+      <div class="sub">Dicetak: ${escapeHtml(dicetakPada)}</div>
+    </div>
+  </div>
+
+  <div class="summary-grid">
+    <div class="card">
+      <div class="label">Omzet &amp; Masuk</div>
+      <div class="val" style="color:#059669;">${escapeHtml(rupiah(summary.masuk))}</div>
+    </div>
+    <div class="card">
+      <div class="label">Laba Kotor Jual</div>
+      <div class="val" style="color:#0d9488;">${escapeHtml(rupiah(labaKotorBulan))}</div>
+    </div>
+    <div class="card">
+      <div class="label">Grosir &amp; Biaya</div>
+      <div class="val" style="color:#e11d48;">${escapeHtml(rupiah(summary.biaya))}</div>
+    </div>
+    <div class="card">
+      <div class="label">Tabungan Owner</div>
+      <div class="val" style="color:#2563eb;">${escapeHtml(rupiah(summary.tabungan))}</div>
+    </div>
+    <div class="card">
+      <div class="label">Sisa Arus Kas</div>
+      <div class="val">${escapeHtml(rupiah(summary.bersih))}</div>
+    </div>
+  </div>
+
+  <div class="chart-box">
+    <div class="chart-title">Mini-Diagram Perbandingan ${monthLabel} ${selectedYear}</div>
+    <div class="bar-row">
+      <span>Omzet &amp; Masuk</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct(summary.masuk)}%;background:#10b981;"></div></div>
+      <span class="bar-val" style="color:#059669;">${escapeHtml(rupiah(summary.masuk))}</span>
+    </div>
+    <div class="bar-row">
+      <span>Laba Kotor Penjualan</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct(labaKotorBulan)}%;background:#14b8a6;"></div></div>
+      <span class="bar-val" style="color:#0d9488;">${escapeHtml(rupiah(labaKotorBulan))}</span>
+    </div>
+    <div class="bar-row">
+      <span>Grosir &amp; Biaya</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct(summary.biaya)}%;background:#f43f5e;"></div></div>
+      <span class="bar-val" style="color:#e11d48;">${escapeHtml(rupiah(summary.biaya))}</span>
+    </div>
+    <div class="bar-row">
+      <span>Tabungan Owner</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct(summary.tabungan)}%;background:#3b82f6;"></div></div>
+      <span class="bar-val" style="color:#2563eb;">${escapeHtml(rupiah(summary.tabungan))}</span>
+    </div>
+  </div>
+
+  <h2>Posisi Saldo Dompet Saat Ini (Total Tabungan: ${escapeHtml(rupiah(totalSavings))})</h2>
+  <div class="wallet-grid">${walletsHtml}</div>
+
+  <h2>Rincian Transaksi ${monthLabel} ${selectedYear} (${monthRows.length} catatan)</h2>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:92px;">Tanggal</th>
+        <th style="width:76px;">Jenis</th>
+        <th>Kategori &amp; Catatan</th>
+        <th style="width:130px;">Dompet</th>
+        <th style="width:110px;text-align:right;">Nominal</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+
+  <div class="footer">
+    <span>Dokumen dihasilkan otomatis dari KasirKu Pro</span>
+    <span>${escapeHtml(namaToko)} · ${monthLabel} ${selectedYear}</span>
+  </div>
+
+  <script>
+    window.onload = function () {
+      window.focus();
+      setTimeout(function () { window.print(); }, 250);
+    };
+  </script>
+</body>
+</html>`);
+    win.document.close();
   };
 
   return (
@@ -566,21 +934,32 @@ export default function OwnerFinancePage() {
         </div>
       </div>
 
-      <div className="card-modern p-4 sm:p-5">
+      <div className="card-modern space-y-4 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-extrabold text-slate-900">
               Matriks Laporan Keuangan Tahunan ({selectedYear})
             </h2>
             <p className="text-xs text-slate-500">
-              Rekap arus kas bersih per bulan sepanjang tahun.
+              Visualisasi &amp; rekap arus kas bersih per bulan sepanjang tahun.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(Number(e.target.value))}
+              className="h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-extrabold text-slate-800 focus:border-blue-600 focus:outline-none"
+            >
+              {MONTHS_FULL_ID.map((m, idx) => (
+                <option key={m} value={idx}>
+                  {m}
+                </option>
+              ))}
+            </select>
             <select
               value={selectedYear}
               onChange={(e) => setSelectedYear(Number(e.target.value))}
-              className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-extrabold text-slate-800 focus:border-blue-600 focus:outline-none"
+              className="h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-extrabold text-slate-800 focus:border-blue-600 focus:outline-none"
             >
               {years.map((y) => (
                 <option key={y} value={y}>
@@ -590,16 +969,25 @@ export default function OwnerFinancePage() {
             </select>
             <Button
               type="button"
+              onClick={exportMonthlyPDF}
+              className="btn-press h-9 rounded-xl bg-slate-900 text-xs font-extrabold text-white hover:bg-slate-800"
+            >
+              <FileText className="mr-1.5 h-3.5 w-3.5 text-blue-400" /> Unduh PDF ({MONTHS_ID[selectedMonth]})
+            </Button>
+            <Button
+              type="button"
               variant="outline"
               onClick={exportCSV}
               className="btn-press h-9 rounded-xl border-slate-200 text-xs font-bold"
             >
-              <Download className="mr-1.5 h-3.5 w-3.5 text-blue-600" /> Export CSV
+              <Download className="mr-1.5 h-3.5 w-3.5 text-blue-600" /> CSV
             </Button>
           </div>
         </div>
 
-        <div className="mt-4 overflow-x-auto">
+        <AnnualCashflowChart rows={annualRows} year={selectedYear} />
+
+        <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-extrabold uppercase text-slate-500">
@@ -611,8 +999,14 @@ export default function OwnerFinancePage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {annualRows.map((r) => (
-                <tr key={r.bulan} className="hover:bg-slate-50/70">
+              {annualRows.map((r, idx) => (
+                <tr
+                  key={r.bulan}
+                  onClick={() => setSelectedMonth(idx)}
+                  className={`cursor-pointer transition-colors hover:bg-slate-50/70 ${
+                    idx === selectedMonth ? "bg-blue-50/50" : ""
+                  }`}
+                >
                   <td className="px-3 py-2.5 font-bold text-slate-800">
                     {r.bulan} {selectedYear}
                   </td>
@@ -635,6 +1029,27 @@ export default function OwnerFinancePage() {
                 </tr>
               ))}
             </tbody>
+            <tfoot>
+              <tr className="border-t-2 border-slate-200 bg-slate-100/80 text-xs font-extrabold">
+                <td className="px-3 py-3 text-slate-900">TOTAL {selectedYear}</td>
+                <td className="px-3 py-3 text-right font-mono-code text-emerald-700">
+                  {rupiah(annualTotals.masuk)}
+                </td>
+                <td className="px-3 py-3 text-right font-mono-code text-rose-700">
+                  {rupiah(annualTotals.biaya)}
+                </td>
+                <td className="px-3 py-3 text-right font-mono-code text-blue-700">
+                  {rupiah(annualTotals.tabungan)}
+                </td>
+                <td
+                  className={`px-3 py-3 text-right font-mono-code ${
+                    annualTotals.bersih >= 0 ? "text-slate-900" : "text-rose-700"
+                  }`}
+                >
+                  {rupiah(annualTotals.bersih)}
+                </td>
+              </tr>
+            </tfoot>
           </table>
         </div>
       </div>
