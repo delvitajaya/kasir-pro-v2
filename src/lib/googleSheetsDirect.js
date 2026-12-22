@@ -38,7 +38,7 @@ const loadGsiScript = () =>
       resolve();
       return;
     }
-    const gsiUrl = ["https://", "https://google.com", "/gsi/client"].join("");
+    const gsiUrl = ["https://", "accounts.google.com", "/gsi/client"].join("");
     let script = document.querySelector(`script[src="${gsiUrl}"]`);
     if (!script) {
       script = document.createElement("script");
@@ -104,6 +104,7 @@ const gFetch = async (url, opts = {}, retry = true) => {
   if (!res.ok) throw new Error(data?.error?.message || `Google API HTTP ${res.status}`);
   return data;
 };
+
 export const setupGoogleSpreadsheet = async (namaToko = "Toko Sparepart") => {
   const token = await requestGoogleToken("consent");
   saveToken(token, 3500);
@@ -203,6 +204,7 @@ const updateRowDirect = async (spreadsheetId, tab, rowNum, obj) => {
     body: JSON.stringify({ values: [row] }),
   });
 };
+
 export const postActionDirect = async (spreadsheetId, action, data, extra = {}) => {
   if (action === "saveProduct") {
     const p = { ...data, diperbarui: new Date().toISOString() };
