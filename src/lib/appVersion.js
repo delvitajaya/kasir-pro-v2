@@ -1,4 +1,4 @@
-export const APP_VERSION = "3.1.1";
+export const APP_VERSION = "2.0.0";
 
 const LOOP_GUARD_KEY = "kasirku_update_attempted_version";
 
