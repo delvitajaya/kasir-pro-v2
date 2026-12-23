@@ -3,7 +3,7 @@ import { Lock, Calculator, CheckCircle2, AlertTriangle, Bluetooth, Smartphone } 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { useData } from "../../context/DataContext";
-import { rupiah } from "../../lib/format";
+import { rupiah, todayISO, localDate } from "../../lib/format";
 import { printBluetooth, printRawBT } from "../../lib/receipt";
 import { toast } from "sonner";
 
@@ -43,8 +43,8 @@ export default function CloseShiftModal({ open, onOpenChange, penjualan = [], ke
   const [saving, setSaving] = useState(false);
   const [doneReport, setDoneReport] = useState(null);
   const summary = useMemo(() => {
-    const today = new Date().toISOString().slice(0, 10);
-    const salesToday = penjualan.filter((s) => String(s.tanggal || "").slice(0, 10) === today);
+    const today = todayISO();
+    const salesToday = penjualan.filter((s) => localDate(s.tanggal) === today);
 
     const tunaiSales = salesToday
       .filter((s) => s.metodeBayar === "Tunai")
@@ -59,7 +59,7 @@ export default function CloseShiftModal({ open, onOpenChange, penjualan = [], ke
       .reduce((sum, s) => sum + (Number(s.total) || 0), 0);
 
     const keluarLaci = keuangan
-      .filter((f) => String(f.tanggal || "").slice(0, 10) === today && f.jenis === "Expenses" && f.dompet === "Laci Tunai")
+      .filter((f) => localDate(f.tanggal) === today && f.jenis === "Expenses" && f.dompet === "Laci Tunai")
       .reduce((sum, f) => sum + (Number(f.nominal) || 0), 0);
 
     const awal = Number(modalAwal) || 0;
