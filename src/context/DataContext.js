@@ -57,7 +57,12 @@ function readOutbox(s) {
 }
 
 function writeOutbox(s, list) {
-  try { localStorage.setItem(outboxKey(s), JSON.stringify(list)); } catch {}
+  try {
+    localStorage.setItem(outboxKey(s), JSON.stringify(list));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export const DataProvider = ({ children }) => {
@@ -239,25 +244,33 @@ export const DataProvider = ({ children }) => {
   };
 
   const act = async (action, payload, extra = {}) => {
+    const isDemoStore = getStoreKey(settings) === "demo_kasirku";
+
+    // Simpan ke antrean kirim DULU. Kalau gagal, batalkan sebelum layar & stok berubah.
+    let nextQueue = [];
+    if (!isDemoStore) {
+      const job = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        action,
+        payload,
+        extra,
+        createdAt: Date.now(),
+      };
+      nextQueue = [...readOutbox(settings), job];
+      if (!writeOutbox(settings, nextQueue)) {
+        throw new Error("Penyimpanan perangkat penuh atau diblokir, data BELUM tersimpan. Jangan tutup halaman ini.");
+      }
+    }
+
     const next = normalize(applyAction(structuredClone(dataRef.current), action, payload));
     reqId.current++;
     setLoading(false);
     setData(next);
     writeCache(settings, next);
 
-    if (getStoreKey(settings) === "demo_kasirku") {
+    if (isDemoStore) {
       return { status: "success" };
     }
-
-    const job = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      action,
-      payload,
-      extra,
-      createdAt: Date.now(),
-    };
-    const nextQueue = [...readOutbox(settings), job];
-    writeOutbox(settings, nextQueue);
     setPending(nextQueue.length);
 
     if (typeof navigator === "undefined" || navigator.onLine) {
