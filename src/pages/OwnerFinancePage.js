@@ -1189,6 +1189,11 @@ export default function OwnerFinancePage() {
                     </option>
                   ))}
                 </select>
+                  {form.jenis === "Expenses" && form.kategori === "Belanja Stok Grosir" && (
+                  <p className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] font-semibold text-amber-800">
+                    Pembelian dari menu <b>Barang Masuk</b> sudah otomatis memotong Laci Tunai. Jangan catat ulang di sini agar kas tidak terpotong dua kali.
+                  </p>
+                )}
               </div>
             )}
 
