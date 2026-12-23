@@ -46,13 +46,13 @@ const INCOME_CATS = [
   "Pemasukan Lainnya",
 ];
 const EXPENSE_CATS = [
-  "Belanja Stok Grosir",
+  "Makan & Operasional Harian",
   "Gaji Karyawan",
   "Listrik, Air & Internet",
   "Sewa Tempat / Ruko",
   "Plastik, Kertas Struk & Kemasan",
-  "Makan & Operasional Harian",
   "Biaya Lain-lain",
+  "Belanja Stok Grosir",
 ];
 const MONTHS_ID = [
   "Jan",
