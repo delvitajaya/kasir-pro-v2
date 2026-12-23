@@ -350,10 +350,11 @@ export default function OwnerFinancePage() {
     });
 
     keuangan.forEach((t) => {
+      const isShift = t.jenis === "Shift" || t.kategori === "Rekap Tutup Shift";
       rows.push({
         id: t.id,
         tanggal: String(t.tanggal || "").slice(0, 10),
-        jenis: t.jenis,
+        jenis: isShift ? "Shift" : t.jenis,
         kategori: t.kategori || "Lainnya",
         dompet: t.dompet || "Laci Tunai",
         dompetTujuan: t.dompetTujuan || "",
@@ -615,13 +616,15 @@ export default function OwnerFinancePage() {
                 ? "Transfer"
                 : r.jenis === "Savings"
                 ? "Tabungan"
+                : r.jenis === "Shift"
+                ? "Rekap Shift"
                 : "Biaya";
             const color =
               r.jenis === "Income" || r.jenis === "Opening"
                 ? "#059669"
                 : r.jenis === "Savings"
                 ? "#2563eb"
-                : r.jenis === "Transfer"
+                : r.jenis === "Transfer" || r.jenis === "Shift"
                 ? "#475569"
                 : "#e11d48";
             const sign =
@@ -1086,8 +1089,8 @@ export default function OwnerFinancePage() {
                   className={`font-mono-code font-extrabold ${
                     r.jenis === "Income" || r.jenis === "Opening"
                       ? "text-emerald-600"
-                      : r.jenis === "Transfer"
-                      ? "text-slate-700"
+                      : r.jenis === "Transfer" || r.jenis === "Shift"
+                      ? "text-slate-500"
                       : r.jenis === "Savings"
                       ? "text-blue-600"
                       : "text-rose-600"
