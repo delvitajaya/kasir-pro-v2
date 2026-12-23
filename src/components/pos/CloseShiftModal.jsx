@@ -89,7 +89,7 @@ export default function CloseShiftModal({ open, onOpenChange, penjualan = [], ke
       await onSave({
         id: "SHIFT-" + Date.now(),
         tanggal: summary.today,
-        jenis: "Income",
+        jenis: "Shift",
         kategori: "Rekap Tutup Shift",
         dompet: "Laci Tunai",
         dompetTujuan: "",
