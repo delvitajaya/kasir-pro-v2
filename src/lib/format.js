@@ -29,6 +29,13 @@ export const phoneKey = (hp) => {
 };
 
 export const todayISO = () => new Date().toLocaleDateString("sv-SE");
+// Ubah waktu apa pun menjadi tanggal setempat (WIB dsb), format YYYY-MM-DD.
+export const localDate = (t) => {
+  const s = String(t || "");
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const d = new Date(s);
+  return !s || isNaN(d) ? s.slice(0, 10) : d.toLocaleDateString("sv-SE");
+};
 export const addDaysISO = (days) => new Date(Date.now() + days * 864e5).toLocaleDateString("sv-SE");
 export const tglID = (d) => (d ? new Date(d).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" }) : "-");
 export const daysUntil = (d) => Math.round((new Date(String(d).slice(0, 10)) - new Date(todayISO())) / 864e5);
@@ -38,6 +45,8 @@ export const rupiah = (n) => "Rp" + Math.round(Number(n) || 0).toLocaleString("i
 export const tanggalID = (d) => {
   const dt = new Date(d);
   if (isNaN(dt)) return String(d || "-");
+  // Data yang hanya berisi tanggal tidak punya jam, jadi jam tidak ditampilkan.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(d))) return tglID(d);
   return dt.toLocaleString("id-ID", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 };
 

@@ -26,7 +26,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "../components/ui/s
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "../components/ui/dialog";
 import { useData } from "../context/DataContext";
 import { useIsDesktop } from "../hooks/useIsDesktop";
-import { rupiah, slug, tipeList, cocokMobil, priceOf, addDaysISO } from "../lib/format";
+import { rupiah, slug, tipeList, cocokMobil, priceOf, addDaysISO, todayISO, localDate } from "../lib/format";
 import { errMsg } from "../lib/api";
 import { beep } from "../lib/beep";
 import { openCashDrawer } from "../lib/receipt";
@@ -100,9 +100,9 @@ export default function POSPage() {
   }, []);
 
   const todayStats = useMemo(() => {
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = todayISO();
     const todaySales = (penjualan || []).filter(
-      (s) => String(s.tanggal || "").slice(0, 10) === todayStr
+      (s) => localDate(s.tanggal) === todayStr
     );
     const omzet = todaySales.reduce((sum, s) => sum + (Number(s.total) || 0), 0);
     const itemsSold = todaySales.reduce(

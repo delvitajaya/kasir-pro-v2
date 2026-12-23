@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { useData } from "../context/DataContext";
 import { isCashierMode } from "../lib/ownerLock";
-import { rupiah, tanggalID } from "../lib/format";
+import { rupiah, tanggalID, todayISO, localDate } from "../lib/format";
 import { errMsg } from "../lib/api";
 import { Button } from "../components/ui/button";
 import {
@@ -84,8 +84,6 @@ const MONTHS_FULL_ID = [
 ];
 
 const toNum = (v) => Number(String(v).replace(/\D/g, "")) || 0;
-const todayISO = () => new Date().toISOString().slice(0, 10);
-
 const handleMoneyChange = (e, onNum) => {
   const el = e.target;
   const raw = el.value;
@@ -299,7 +297,7 @@ export default function OwnerFinancePage() {
       if (masuk > 0) {
         rows.push({
           id: `SALE-${s.idTransaksi}`,
-          tanggal: String(s.tanggal || "").slice(0, 10),
+          tanggal: localDate(s.tanggal),
           jenis: "Income",
           kategori: `Penjualan (${metode})`,
           dompet: mapSaleWallet(metode),
@@ -319,7 +317,7 @@ export default function OwnerFinancePage() {
         if (jml > 0) {
           rows.push({
             id: `KSB-${k.idKasbon}-${idx}`,
-            tanggal: String(r.tanggal || k.tanggal || "").slice(0, 10),
+            tanggal: localDate(r.tanggal || k.tanggal),
             jenis: "Income",
             kategori: "Pelunasan Kasbon",
             dompet: "Laci Tunai",
@@ -337,7 +335,7 @@ export default function OwnerFinancePage() {
       if (tot > 0) {
         rows.push({
           id: `PUR-${b.idPembelian}`,
-          tanggal: String(b.tanggal || "").slice(0, 10),
+          tanggal: localDate(b.tanggal),
           jenis: "Expenses",
           kategori: "Belanja Stok Grosir",
           dompet: "Laci Tunai",
@@ -353,7 +351,7 @@ export default function OwnerFinancePage() {
       const isShift = t.jenis === "Shift" || t.kategori === "Rekap Tutup Shift";
       rows.push({
         id: t.id,
-        tanggal: String(t.tanggal || "").slice(0, 10),
+        tanggal: localDate(t.tanggal),
         jenis: isShift ? "Shift" : t.jenis,
         kategori: t.kategori || "Lainnya",
         dompet: t.dompet || "Laci Tunai",

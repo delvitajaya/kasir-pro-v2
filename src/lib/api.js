@@ -1,3 +1,4 @@
+import { localDate } from "@/lib/format";
 import { loadSettings, saveSettings } from "./settings";
 import { CENTRAL_SERVER_URL, getSavedLicense, getSessionToken, clearSavedLicense } from "./license";
 
@@ -103,7 +104,7 @@ export const normPurchase = (b) => {
 
 export const normFinance = (f) => ({
   id: String(pick(f, ["id"], "")),
-  tanggal: String(pick(f, ["tanggal"], "")).slice(0, 10),
+  tanggal: localDate(pick(f, ["tanggal"], "")),
   jenis: String(pick(f, ["jenis"], "Expenses")),
   kategori: String(pick(f, ["kategori"], "Lainnya")),
   dompet: String(pick(f, ["dompet"], "Laci Tunai")),
