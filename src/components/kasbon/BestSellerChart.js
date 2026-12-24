@@ -34,7 +34,7 @@ export default function BestSellerChart() {
     <div data-testid="best-seller-chart" className="overflow-hidden rounded-3xl border bg-white p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="flex items-center gap-2 text-lg font-extrabold"><Trophy className="h-5 w-5 text-amber-500" /> Sparepart Terlaris Mingguan</h2>
+          <h2 className="flex items-center gap-2 text-lg font-extrabold"><Trophy className="h-5 w-5 text-amber-500" /> Produk Terlaris Mingguan</h2>
           <p className="text-xs text-slate-500">{fmtD(start)} – {fmtD(end)} · panduan restock</p>
         </div>
         <div className="flex rounded-full border p-0.5 text-xs font-bold">
