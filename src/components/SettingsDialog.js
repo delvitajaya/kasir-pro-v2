@@ -48,6 +48,7 @@ export default function SettingsDialog({ open, onOpenChange }) {
   const [locked, setLocked] = useState(() => isCashierMode());
   const [pinInput, setPinInput] = useState("");
   const [newPin, setNewPin] = useState("");
+  const [tab, setTab] = useState("toko");
   const activeAccount = getSavedLicense();
 
   useEffect(() => {
@@ -329,110 +330,14 @@ export default function SettingsDialog({ open, onOpenChange }) {
         ) : (
           <>
             <div className="min-w-0 space-y-4">
-              {activeAccount && (
-                <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
-                  <div className="min-w-0">
-                    <p className="flex items-center gap-1.5 font-extrabold text-slate-900">
-                      <Store className="h-3.5 w-3.5 text-blue-600" />
-                      <span className="truncate">@{activeAccount.username}</span>
-                    </p>
-                    <p className="mt-0.5 flex items-center gap-1 font-mono-code text-[11px] text-slate-500">
-                      <KeyRound className="h-3 w-3" /> {activeAccount.productKey}
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={logoutAccount}
-                    className="h-8 shrink-0 rounded-xl border-rose-200 bg-white text-xs font-bold text-rose-600 hover:bg-rose-50"
-                  >
-                    <LogOut className="mr-1.5 h-3.5 w-3.5" /> Logout
-                  </Button>
-                </div>
-              )}
-
-              {UpdateCard}
-              <DownloadQrSection compact />
-              <div
-                className={`flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border px-3.5 py-3 text-xs ${
-                  online
-                    ? "border-emerald-200 bg-emerald-50/70 text-emerald-900"
-                    : "border-amber-200 bg-amber-50/80 text-amber-900"
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  {online ? (
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                  ) : (
-                    <WifiOff className="h-4 w-4 shrink-0 text-amber-600" />
-                  )}
-                  <div>
-                    <p className="font-extrabold">
-                      {online
-                        ? `Database Cloud Toko Aktif (@${activeAccount?.username || f.username})`
-                        : "Mode Offline — Data Tersimpan Lokal"}
-                    </p>
-                    <p className={`text-[11px] ${online ? "text-emerald-800" : "text-amber-800"}`}>
-                      {pending > 0
-                        ? `${pending} transaksi menunggu sinkronisasi ke Cloud.`
-                        : online
-                        ? "Semua perangkat Kasir & Owner tersinkron otomatis."
-                        : "Data akan otomatis tersinkron saat internet kembali aktif."}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  {online && pending > 0 && flushOutbox && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => flushOutbox()}
-                      className="btn-press h-8 rounded-xl border-emerald-300 bg-white px-2.5 text-xs font-extrabold text-emerald-800 hover:bg-emerald-100"
-                    >
-                      <RefreshCw className="mr-1 h-3 w-3" /> Sinkronkan
-                    </Button>
-                  )}
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => setDbOpen(true)}
-                    className="btn-press h-8 rounded-xl bg-emerald-700 px-3 text-xs font-extrabold text-white hover:bg-emerald-800"
-                  >
-                    <Database className="mr-1.5 h-3.5 w-3.5" /> Lihat Database
-                  </Button>
-                </div>
+              <div className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1 text-xs font-bold">
+                {[["toko", "Toko"], ["bayar", "Pembayaran"], ["aman", "Keamanan"], ["data", "Data"]].map(([k, label]) => (
+                  <button key={k} type="button" onClick={() => setTab(k)} className={`rounded-lg py-2 ${tab === k ? "bg-white text-blue-700 shadow-sm" : "text-slate-600"}`}>
+                    {label}
+                  </button>
+                ))}
               </div>
-
-              <div className="space-y-2.5 rounded-2xl border border-blue-200 bg-blue-50/60 p-3.5">
-                <div className="flex items-center gap-2 text-sm font-extrabold text-blue-950">
-                  <ShieldCheck className="h-4 w-4 text-blue-600" />
-                  <span>Keamanan PIN Owner &amp; Mode Kasir</span>
-                </div>
-                <p className="text-xs text-slate-600">
-                  Atur 4–6 angka PIN lalu aktifkan <b>Mode Kasir</b> sebelum menyerahkan perangkat ke karyawan (menyembunyikan Harga Modal, Keuangan Owner &amp; pengaturan toko).
-                </p>
-                <div className="flex gap-2">
-                  <Input
-                    type="password"
-                    inputMode="numeric"
-                    maxLength={6}
-                    placeholder="Isi hanya jika ganti PIN"
-                    value={newPin}
-                    onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ""))}
-                    className="h-10 bg-white font-mono-code text-sm font-bold tracking-widest"
-                  />
-                  <Button
-                    type="button"
-                    onClick={handleEnableCashierMode}
-                    className="btn-press h-10 shrink-0 rounded-xl bg-slate-900 px-3.5 text-xs font-extrabold text-white hover:bg-slate-800"
-                  >
-                    <Lock className="mr-1.5 h-3.5 w-3.5" /> Kunci Mode Kasir
-                  </Button>
-                </div>
-              </div>
-
+              <div className={tab === "toko" ? "space-y-4" : "hidden"}>
               <Field id="jenisUsaha" label="Jenis Usaha (Otomatis Atur Kategori & Label Harga)">
                 <select
                   id="jenisUsaha"
@@ -509,6 +414,8 @@ export default function SettingsDialog({ open, onOpenChange }) {
                 />
               </div>
 
+              </div>
+              <div className={tab === "bayar" ? "space-y-4" : "hidden"}>
               <div className="space-y-1.5 rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
                 <Label className="text-xs font-bold uppercase tracking-wider text-slate-600">
                   Kode QRIS Pembayaran Toko (Opsional)
@@ -543,7 +450,116 @@ export default function SettingsDialog({ open, onOpenChange }) {
                 />
               </div>
 
+              </div>
+              <div className={tab === "aman" ? "space-y-4" : "hidden"}>
+              {activeAccount && (
+                <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-1.5 font-extrabold text-slate-900">
+                      <Store className="h-3.5 w-3.5 text-blue-600" />
+                      <span className="truncate">@{activeAccount.username}</span>
+                    </p>
+                    <p className="mt-0.5 flex items-center gap-1 font-mono-code text-[11px] text-slate-500">
+                      <KeyRound className="h-3 w-3" /> {activeAccount.productKey}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={logoutAccount}
+                    className="h-8 shrink-0 rounded-xl border-rose-200 bg-white text-xs font-bold text-rose-600 hover:bg-rose-50"
+                  >
+                    <LogOut className="mr-1.5 h-3.5 w-3.5" /> Logout
+                  </Button>
+                </div>
+              )}
+
+              <div className="space-y-2.5 rounded-2xl border border-blue-200 bg-blue-50/60 p-3.5">
+                <div className="flex items-center gap-2 text-sm font-extrabold text-blue-950">
+                  <ShieldCheck className="h-4 w-4 text-blue-600" />
+                  <span>Keamanan PIN Owner &amp; Mode Kasir</span>
+                </div>
+                <p className="text-xs text-slate-600">
+                  Atur 4–6 angka PIN lalu aktifkan <b>Mode Kasir</b> sebelum menyerahkan perangkat ke karyawan (menyembunyikan Harga Modal, Keuangan Owner &amp; pengaturan toko).
+                </p>
+                <div className="flex gap-2">
+                  <Input
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={6}
+                    placeholder="Isi hanya jika ganti PIN"
+                    value={newPin}
+                    onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ""))}
+                    className="h-10 bg-white font-mono-code text-sm font-bold tracking-widest"
+                  />
+                  <Button
+                    type="button"
+                    onClick={handleEnableCashierMode}
+                    className="btn-press h-10 shrink-0 rounded-xl bg-slate-900 px-3.5 text-xs font-extrabold text-white hover:bg-slate-800"
+                  >
+                    <Lock className="mr-1.5 h-3.5 w-3.5" /> Kunci Mode Kasir
+                  </Button>
+                </div>
+              </div>
+
+              </div>
+              <div className={tab === "data" ? "space-y-4" : "hidden"}>
+              {UpdateCard}
+              <DownloadQrSection compact />
+              <div
+                className={`flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border px-3.5 py-3 text-xs ${
+                  online
+                    ? "border-emerald-200 bg-emerald-50/70 text-emerald-900"
+                    : "border-amber-200 bg-amber-50/80 text-amber-900"
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  {online ? (
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                  ) : (
+                    <WifiOff className="h-4 w-4 shrink-0 text-amber-600" />
+                  )}
+                  <div>
+                    <p className="font-extrabold">
+                      {online
+                        ? `Database Cloud Toko Aktif (@${activeAccount?.username || f.username})`
+                        : "Mode Offline — Data Tersimpan Lokal"}
+                    </p>
+                    <p className={`text-[11px] ${online ? "text-emerald-800" : "text-amber-800"}`}>
+                      {pending > 0
+                        ? `${pending} transaksi menunggu sinkronisasi ke Cloud.`
+                        : online
+                        ? "Semua perangkat Kasir & Owner tersinkron otomatis."
+                        : "Data akan otomatis tersinkron saat internet kembali aktif."}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {online && pending > 0 && flushOutbox && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => flushOutbox()}
+                      className="btn-press h-8 rounded-xl border-emerald-300 bg-white px-2.5 text-xs font-extrabold text-emerald-800 hover:bg-emerald-100"
+                    >
+                      <RefreshCw className="mr-1 h-3 w-3" /> Sinkronkan
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setDbOpen(true)}
+                    className="btn-press h-8 rounded-xl bg-emerald-700 px-3 text-xs font-extrabold text-white hover:bg-emerald-800"
+                  >
+                    <Database className="mr-1.5 h-3.5 w-3.5" /> Lihat Database
+                  </Button>
+                </div>
+              </div>
+
               <LocalBackupSection />
+              </div>
             </div>
 
             <div className="sticky bottom-0 z-10 mt-3 grid gap-2 bg-white py-2">
