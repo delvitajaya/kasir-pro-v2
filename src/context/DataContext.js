@@ -157,6 +157,12 @@ export const DataProvider = ({ children }) => {
       writeOutbox(s, remaining);
       setPending(remaining.length);
 
+      // Tidak ada yang diterima server: berhenti, jangan mengulang tanpa henti
+      if (remaining.length > 0 && !batch.some((b) => syncedSet.has(b.id))) {
+        toast.warning(`${remaining.length} data belum diterima server. Login sebagai Owner lalu sinkronkan.`);
+        return;
+      }
+
       if (remaining.length > 0) {
         syncingRef.current = false;
         return flushOutbox(s);
