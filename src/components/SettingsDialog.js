@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   CheckCircle2,
+  ChevronDown,
   Database,
   KeyRound,
   Loader2,
@@ -13,6 +14,7 @@ import {
   Sparkles,
   Store,
   Unlock,
+  UserCog,
   WifiOff,
 } from "lucide-react";
 import StoreDatabaseModal from "./StoreDatabaseModal";
@@ -46,6 +48,7 @@ export default function SettingsDialog({ open, onOpenChange }) {
   const { settings, setSettings, online = true, pending = 0, flushOutbox, refresh } = useData();
   const [f, setF] = useState(settings);
   const [saving, setSaving] = useState(false);
+  const [savingPin, setSavingPin] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [locked, setLocked] = useState(() => isCashierMode());
   const [pinInput, setPinInput] = useState("");
@@ -72,6 +75,7 @@ export default function SettingsDialog({ open, onOpenChange }) {
       setResetPin("");
     }
   }, [open, settings]);
+
   const handleManualCheckUpdate = async () => {
     setCheckingUpdate(true);
     try {
@@ -103,10 +107,31 @@ export default function SettingsDialog({ open, onOpenChange }) {
     toast.success(`Jenis usaha diubah ke "${BUSINESS_PRESETS[nextBiz]?.label || nextBiz}". Klik Simpan untuk sinkron Cloud.`);
   };
 
+  const handleSavePinOnly = async () => {
+    const cleanPin = newPin.trim();
+    if (!/^\d{4,6}$/.test(cleanPin) || cleanPin === "0000") {
+      toast.error("PIN Owner baru harus 4–6 angka dan bukan 0000.");
+      return;
+    }
+    setSavingPin(true);
+    try {
+      setOwnerPin(cleanPin);
+      const nextSettings = { ...f, ownerPin: cleanPin };
+      setSettings(nextSettings);
+      await postAction(nextSettings, "saveSettings", { ownerPin: cleanPin });
+      setNewPin("");
+      toast.success("PIN Owner berhasil disimpan ke Server Cloud!");
+    } catch (err) {
+      toast.warning(`PIN tersimpan di perangkat ini, namun gagal sinkron: ${errMsg(err)}`);
+    } finally {
+      setSavingPin(false);
+    }
+  };
+
   const handleEnableCashierMode = () => {
     const clean = newPin.trim() || getOwnerPin();
-    if (clean.length < 4) {
-      toast.error("Masukkan minimal 4 angka PIN Owner terlebih dahulu");
+    if (clean.length < 4 || clean === "0000") {
+      toast.error("Atur minimal 4 angka PIN Owner (bukan 0000) terlebih dahulu.");
       return;
     }
     setOwnerPin(clean);
@@ -128,7 +153,8 @@ export default function SettingsDialog({ open, onOpenChange }) {
       toast.error(err.message);
     }
   };
-const handleChangePassword = async (e) => {
+
+  const handleChangePassword = async (e) => {
     e.preventDefault();
     if (newPass.trim().length < 6) return toast.error("Password baru minimal 6 karakter.");
     if (newPass !== confirmPass) return toast.error("Konfirmasi password baru tidak sama.");
@@ -175,7 +201,7 @@ const handleChangePassword = async (e) => {
       setBusyAuth(false);
     }
   };
-  
+
   const logoutAccount = () => {
     if (!window.confirm("Yakin ingin keluar dari akun toko? Anda perlu memasukkan Product Key lagi untuk masuk.")) {
       return;
@@ -185,6 +211,7 @@ const handleChangePassword = async (e) => {
     toast.success("Berhasil keluar dari akun toko");
     window.location.reload();
   };
+
   const handleLogoFileChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -222,7 +249,7 @@ const handleChangePassword = async (e) => {
         canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
         const compressed = canvas.toDataURL("image/webp", 0.82);
         setF((prev) => ({ ...prev, qrisImage: compressed }));
-        toast.success("Gambar QRIS dimuat! Klik Simpan Pengaturan Toko.");
+        toast.success("Gambar QRIS dimuat! Klik Simpan QRIS.");
       };
       img.src = ev.target.result;
     };
@@ -236,12 +263,6 @@ const handleChangePassword = async (e) => {
 
     setSaving(true);
     try {
-      const cleanPin = newPin.trim();
-      if (cleanPin && (cleanPin.length < 4 || cleanPin === "0000")) {
-        toast.error("PIN baru minimal 4 angka dan bukan 0000.");
-        return;
-      }
-      if (cleanPin.length >= 4) setOwnerPin(cleanPin);
       await postAction(nextSettings, "saveSettings", {
         namaToko: nextSettings.namaToko,
         alamatToko: nextSettings.alamatToko,
@@ -249,9 +270,12 @@ const handleChangePassword = async (e) => {
         jenisUsaha: nextSettings.jenisUsaha || "otomotif",
         logoToko: nextSettings.logoToko || "",
         qrisImage: nextSettings.qrisImage || "",
-        ...(cleanPin.length >= 4 ? { ownerPin: cleanPin } : {}),
       });
-      toast.success("Pengaturan, Logo & QRIS tersimpan ke Server Cloud");
+      toast.success(
+        tab === "bayar"
+          ? "Kode QRIS tersimpan ke Server Cloud"
+          : "Pengaturan & Logo toko tersimpan ke Server Cloud"
+      );
       onOpenChange(false);
     } catch (e) {
       toast.warning(`Tersimpan di perangkat ini, namun gagal sinkron: ${errMsg(e)}`);
@@ -260,6 +284,7 @@ const handleChangePassword = async (e) => {
       setSaving(false);
     }
   };
+
   const UpdateCard = (
     <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs">
       <div className="flex min-w-0 items-center gap-2.5">
@@ -299,67 +324,70 @@ const handleChangePassword = async (e) => {
           <DialogDescription className="text-xs text-slate-500">
             {locked
               ? "Akses pengaturan toko, harga modal, dan laporan keuangan dikunci oleh Owner."
-              : "Kelola profil toko, logo usaha, jenis usaha, kode QRIS, dan PIN Owner Anda."}
+              : "Kelola profil toko, pembayaran QRIS, keamanan akun, dan data aplikasi."}
           </DialogDescription>
         </DialogHeader>
 
+        {activeAccount && (
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
+            <div className="min-w-0">
+              <p className="flex items-center gap-1.5 font-extrabold text-slate-900">
+                <Store className="h-3.5 w-3.5 shrink-0 text-blue-600" />
+                <span className="truncate">{f.namaToko || activeAccount.namaToko || "Toko Anda"}</span>
+              </p>
+              <p className="mt-0.5 truncate font-mono-code text-[11px] font-semibold text-slate-500">
+                @{activeAccount.username}
+                {locked ? " · Mode Kasir" : activeAccount.productKey ? ` · ${activeAccount.productKey}` : ""}
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={logoutAccount}
+              className="h-8 shrink-0 rounded-xl border-rose-200 bg-white text-xs font-bold text-rose-600 hover:bg-rose-50"
+            >
+              <LogOut className="mr-1.5 h-3.5 w-3.5" /> Logout
+            </Button>
+          </div>
+        )}
+
         {locked ? (
           <div className="space-y-4">
-            {activeAccount && (
-              <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
-                <div className="min-w-0">
-                  <p className="flex items-center gap-1.5 font-extrabold text-slate-900">
-                    <Store className="h-3.5 w-3.5 text-blue-600" />
-                    <span className="truncate">@{activeAccount.username}</span>
-                  </p>
-                  <p className="mt-0.5 text-[11px] font-semibold text-slate-500">
-                    Mode Kasir Aktif
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={logoutAccount}
-                  className="h-8 shrink-0 rounded-xl border-rose-200 bg-white text-xs font-bold text-rose-600 hover:bg-rose-50"
-                >
-                  <LogOut className="mr-1.5 h-3.5 w-3.5" /> Logout
-                </Button>
-              </div>
-            )}
             {!isKasirLocked() && (
-            <form
-              onSubmit={handleUnlockOwner}
-              className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50/80 p-4"
-            >
-              <div className="flex items-center gap-2 text-sm font-extrabold text-amber-950">
-                <Lock className="h-4 w-4 text-amber-600" />
-                <span>Buka Kunci Mode Owner</span>
-              </div>
-              <p className="text-xs text-amber-900">
-                Masukkan PIN Owner untuk membuka laporan keuangan, harga modal, dan pengaturan toko.
-              </p>
-              <div className="flex gap-2">
-                <Input
-                  type="password"
-                  inputMode="numeric"
-                  maxLength={6}
-                  placeholder="Masukkan PIN Owner..."
-                  value={pinInput}
-                  onChange={(e) => setPinInput(e.target.value)}
-                  className="h-11 bg-white font-mono-code text-base font-bold tracking-widest"
-                  autoFocus
-                />
-                <Button
-                  type="submit"
-                  className="btn-press h-11 shrink-0 rounded-xl bg-slate-900 px-4 font-bold text-white hover:bg-slate-800"
-                >
-                  <Unlock className="mr-1.5 h-4 w-4" /> Buka
-                </Button>
-              </div>
-            </form>
+              <form
+                onSubmit={handleUnlockOwner}
+                className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50/80 p-4"
+              >
+                <div className="flex items-center gap-2 text-sm font-extrabold text-amber-950">
+                  <Lock className="h-4 w-4 text-amber-600" />
+                  <span>Buka Kunci Mode Owner</span>
+                </div>
+                <p className="text-xs text-amber-900">
+                  Masukkan PIN Owner untuk membuka laporan keuangan, harga modal, dan pengaturan toko.
+                </p>
+                <div className="flex gap-2">
+                  <Input
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={6}
+                    placeholder="Masukkan PIN Owner..."
+                    value={pinInput}
+                    onChange={(e) => setPinInput(e.target.value)}
+                    className="h-11 bg-white font-mono-code text-base font-bold tracking-widest"
+                    autoFocus
+                  />
+                  <Button
+                    type="submit"
+                    className="btn-press h-11 shrink-0 rounded-xl bg-slate-900 px-4 font-bold text-white hover:bg-slate-800"
+                  >
+                    <Unlock className="mr-1.5 h-4 w-4" /> Buka
+                  </Button>
+                </div>
+              </form>
             )}
-<details className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
+
+            <details className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
               <summary className="cursor-pointer font-extrabold text-slate-800">
                 Lupa PIN Owner? Reset pakai Password Akun
               </summary>
@@ -420,16 +448,29 @@ const handleChangePassword = async (e) => {
             </details>
           </div>
         ) : (
-          <>
-            <div className="min-w-0 space-y-4">
-              <div className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1 text-xs font-bold">
-                {[["toko", "Toko"], ["bayar", "Pembayaran"], ["aman", "Keamanan"], ["data", "Data"]].map(([k, label]) => (
-                  <button key={k} type="button" onClick={() => setTab(k)} className={`rounded-lg py-2 ${tab === k ? "bg-white text-blue-700 shadow-sm" : "text-slate-600"}`}>
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <div className={tab === "toko" ? "space-y-4" : "hidden"}>
+          <div className="min-w-0 space-y-4">
+            <div className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1 text-xs font-bold">
+              {[
+                ["toko", "Toko"],
+                ["bayar", "Pembayaran"],
+                ["aman", "Keamanan"],
+                ["aplikasi", "Aplikasi"],
+              ].map(([k, label]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setTab(k)}
+                  className={`rounded-lg py-2 transition-colors ${
+                    tab === k ? "bg-white text-blue-700 shadow-sm" : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {/* TAB TOKO */}
+            <div className={tab === "toko" ? "space-y-4" : "hidden"}>
               <Field id="jenisUsaha" label="Jenis Usaha (Otomatis Atur Kategori & Label Harga)">
                 <select
                   id="jenisUsaha"
@@ -505,9 +546,10 @@ const handleChangePassword = async (e) => {
                   className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-600 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-white hover:file:bg-blue-700"
                 />
               </div>
+            </div>
 
-              </div>
-              <div className={tab === "bayar" ? "space-y-4" : "hidden"}>
+            {/* TAB PEMBAYARAN */}
+            <div className={tab === "bayar" ? "space-y-4" : "hidden"}>
               <div className="space-y-1.5 rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
                 <Label className="text-xs font-bold uppercase tracking-wider text-slate-600">
                   Kode QRIS Pembayaran Toko (Opsional)
@@ -522,7 +564,7 @@ const handleChangePassword = async (e) => {
                     <div className="min-w-0 flex-1 text-xs">
                       <p className="font-bold text-emerald-700">QRIS Aktif</p>
                       <p className="text-[11px] text-slate-500">
-                        Klik &quot;Simpan Pengaturan Toko&quot; di bawah untuk menyimpan permanen.
+                        Klik &quot;Simpan QRIS&quot; di bawah untuk menyimpan permanen.
                       </p>
                     </div>
                     <button
@@ -541,107 +583,118 @@ const handleChangePassword = async (e) => {
                   className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-white hover:file:bg-slate-800"
                 />
               </div>
+            </div>
 
-              </div>
-              <div className={tab === "aman" ? "space-y-4" : "hidden"}>
-              {activeAccount && (
-                <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
-                  <div className="min-w-0">
-                    <p className="flex items-center gap-1.5 font-extrabold text-slate-900">
-                      <Store className="h-3.5 w-3.5 text-blue-600" />
-                      <span className="truncate">@{activeAccount.username}</span>
-                    </p>
-                    <p className="mt-0.5 flex items-center gap-1 font-mono-code text-[11px] text-slate-500">
-                      <KeyRound className="h-3 w-3" /> {activeAccount.productKey}
-                    </p>
+            {/* TAB KEAMANAN (3 baris buka-tutup) */}
+            <div className={tab === "aman" ? "space-y-2.5" : "hidden"}>
+              {activeAccount && !activeAccount.demo && (
+                <>
+                  <details className="group rounded-2xl border border-slate-200 bg-slate-50 open:bg-white">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-3 text-sm font-extrabold text-slate-900">
+                      <span className="flex items-center gap-2">
+                        <KeyRound className="h-4 w-4 text-slate-600" />
+                        Password Owner
+                      </span>
+                      <ChevronDown className="h-4 w-4 text-slate-400 transition-transform group-open:rotate-180" />
+                    </summary>
+                    <form onSubmit={handleChangePassword} className="space-y-2 border-t border-slate-100 p-3.5">
+                      <Input
+                        type="password"
+                        placeholder="Password lama"
+                        value={oldPass}
+                        onChange={(e) => setOldPass(e.target.value)}
+                        className="h-10 bg-white text-sm"
+                        required
+                      />
+                      <Input
+                        type="password"
+                        placeholder="Password baru (min. 6 karakter)"
+                        value={newPass}
+                        onChange={(e) => setNewPass(e.target.value)}
+                        className="h-10 bg-white text-sm"
+                        required
+                      />
+                      <Input
+                        type="password"
+                        placeholder="Ulangi password baru"
+                        value={confirmPass}
+                        onChange={(e) => setConfirmPass(e.target.value)}
+                        className="h-10 bg-white text-sm"
+                        required
+                      />
+                      <Button
+                        type="submit"
+                        disabled={busyAuth}
+                        variant="outline"
+                        className="h-10 w-full rounded-xl border-slate-300 bg-white text-xs font-extrabold text-slate-900 hover:bg-slate-100"
+                      >
+                        {busyAuth ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
+                        Simpan Password Owner
+                      </Button>
+                    </form>
+                  </details>
+
+                  <details className="group rounded-2xl border border-slate-200 bg-slate-50 open:bg-white">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-3 text-sm font-extrabold text-slate-900">
+                      <span className="flex items-center gap-2">
+                        <UserCog className="h-4 w-4 text-slate-600" />
+                        Password Kasir
+                      </span>
+                      <ChevronDown className="h-4 w-4 text-slate-400 transition-transform group-open:rotate-180" />
+                    </summary>
+                    <div className="border-t border-slate-100 p-3.5">
+                      <PasswordKasir />
+                    </div>
+                  </details>
+                </>
+              )}
+
+              <details className="group rounded-2xl border border-blue-200 bg-blue-50/60 open:bg-blue-50/40" open>
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-3 text-sm font-extrabold text-blue-950">
+                  <span className="flex items-center gap-2">
+                    <ShieldCheck className="h-4 w-4 text-blue-600" />
+                    PIN Owner &amp; Mode Kasir
+                  </span>
+                  <ChevronDown className="h-4 w-4 text-blue-500 transition-transform group-open:rotate-180" />
+                </summary>
+                <div className="space-y-2.5 border-t border-blue-100 p-3.5">
+                  <p className="text-xs text-slate-600">
+                    Atur 4–6 angka PIN untuk mengunci menu laporan, harga modal &amp; pengaturan saat perangkat dipakai kasir.
+                  </p>
+                  <div className="flex gap-2">
+                    <Input
+                      type="password"
+                      inputMode="numeric"
+                      maxLength={6}
+                      placeholder="Isi hanya jika ganti PIN"
+                      value={newPin}
+                      onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ""))}
+                      className="h-10 bg-white font-mono-code text-sm font-bold tracking-widest"
+                    />
+                    <Button
+                      type="button"
+                      disabled={savingPin}
+                      onClick={handleSavePinOnly}
+                      className="btn-press h-10 shrink-0 rounded-xl bg-blue-600 px-3.5 text-xs font-extrabold text-white hover:bg-blue-700"
+                    >
+                      {savingPin ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-1.5 h-3.5 w-3.5" />}
+                      Simpan PIN
+                    </Button>
                   </div>
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
-                    onClick={logoutAccount}
-                    className="h-8 shrink-0 rounded-xl border-rose-200 bg-white text-xs font-bold text-rose-600 hover:bg-rose-50"
-                  >
-                    <LogOut className="mr-1.5 h-3.5 w-3.5" /> Logout
-                  </Button>
-                </div>
-              )}
-
-              {activeAccount && !activeAccount.demo && (
-                <>
-                      <form onSubmit={handleChangePassword} className="space-y-2.5 rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
-                <div className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-                  <KeyRound className="h-4 w-4 text-slate-700" />
-                  <span>Ganti Password Akun Toko</span>
-                </div>
-                <Input
-                  type="password"
-                  placeholder="Password lama"
-                  value={oldPass}
-                  onChange={(e) => setOldPass(e.target.value)}
-                  className="h-10 bg-white text-sm"
-                  required
-                />
-                <Input
-                  type="password"
-                  placeholder="Password baru (min. 6 karakter)"
-                  value={newPass}
-                  onChange={(e) => setNewPass(e.target.value)}
-                  className="h-10 bg-white text-sm"
-                  required
-                />
-                <Input
-                  type="password"
-                  placeholder="Ulangi password baru"
-                  value={confirmPass}
-                  onChange={(e) => setConfirmPass(e.target.value)}
-                  className="h-10 bg-white text-sm"
-                  required
-                />
-                <Button
-                  type="submit"
-                  disabled={busyAuth}
-                  variant="outline"
-                  className="h-10 w-full rounded-xl border-slate-300 bg-white text-xs font-extrabold text-slate-900 hover:bg-slate-100"
-                >
-                  {busyAuth ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
-                  Simpan Password Baru
-                </Button>
-              </form>
-                  <PasswordKasir />
-                </>
-              )}
-
-              <div className="space-y-2.5 rounded-2xl border border-blue-200 bg-blue-50/60 p-3.5">
-                <div className="flex items-center gap-2 text-sm font-extrabold text-blue-950">
-                  <ShieldCheck className="h-4 w-4 text-blue-600" />
-                  <span>Keamanan PIN Owner &amp; Mode Kasir</span>
-                </div>
-                <p className="text-xs text-slate-600">
-                  Atur 4–6 angka PIN lalu aktifkan <b>Mode Kasir</b> sebelum menyerahkan perangkat ke karyawan (menyembunyikan Harga Modal, Keuangan Owner &amp; pengaturan toko).
-                </p>
-                <div className="flex gap-2">
-                  <Input
-                    type="password"
-                    inputMode="numeric"
-                    maxLength={6}
-                    placeholder="Isi hanya jika ganti PIN"
-                    value={newPin}
-                    onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ""))}
-                    className="h-10 bg-white font-mono-code text-sm font-bold tracking-widest"
-                  />
-                  <Button
-                    type="button"
                     onClick={handleEnableCashierMode}
-                    className="btn-press h-10 shrink-0 rounded-xl bg-slate-900 px-3.5 text-xs font-extrabold text-white hover:bg-slate-800"
+                    className="btn-press h-10 w-full rounded-xl border-slate-300 bg-white text-xs font-extrabold text-slate-900 hover:bg-slate-100"
                   >
-                    <Lock className="mr-1.5 h-3.5 w-3.5" /> Kunci Mode Kasir
+                    <Lock className="mr-1.5 h-3.5 w-3.5" /> Kunci Mode Kasir Sekarang
                   </Button>
                 </div>
-              </div>
+              </details>
+            </div>
 
-              </div>
-              <div className={tab === "data" ? "space-y-4" : "hidden"}>
+            {/* TAB APLIKASI */}
+            <div className={tab === "aplikasi" ? "space-y-4" : "hidden"}>
               {UpdateCard}
               <DownloadQrSection compact />
               <div
@@ -696,25 +749,8 @@ const handleChangePassword = async (e) => {
               </div>
 
               <LocalBackupSection />
-              </div>
-            </div>
 
-            <div className="sticky bottom-0 z-10 mt-3 grid gap-2 bg-white py-2">
-              <Button
-                data-testid="settings-save-api-button"
-                className="btn-press h-12 rounded-xl bg-blue-600 font-extrabold text-white shadow-sm hover:bg-blue-700"
-                disabled={saving}
-                onClick={save}
-              >
-                {saving ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <Save className="mr-2 h-4 w-4" />
-                )}
-                {saving ? "Menyimpan..." : "Simpan Pengaturan Toko"}
-              </Button>
-
-              <details className="mt-1 rounded-2xl border border-blue-200 bg-blue-50/60 p-3.5 text-xs text-slate-700">
+              <details className="rounded-2xl border border-blue-200 bg-blue-50/60 p-3.5 text-xs text-slate-700">
                 <summary className="cursor-pointer font-extrabold text-blue-900">
                   Panduan Singkat Cara Pakai &amp; Shortcut (Klik untuk Baca)
                 </summary>
@@ -740,7 +776,30 @@ const handleChangePassword = async (e) => {
                 </ol>
               </details>
             </div>
-          </>
+
+            {/* Tombol Simpan hanya muncul di tab Toko & Pembayaran */}
+            {(tab === "toko" || tab === "bayar") && (
+              <div className="sticky bottom-0 z-10 mt-3 bg-white py-2">
+                <Button
+                  data-testid="settings-save-api-button"
+                  className="btn-press h-12 w-full rounded-xl bg-blue-600 font-extrabold text-white shadow-sm hover:bg-blue-700"
+                  disabled={saving}
+                  onClick={save}
+                >
+                  {saving ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Save className="mr-2 h-4 w-4" />
+                  )}
+                  {saving
+                    ? "Menyimpan..."
+                    : tab === "bayar"
+                    ? "Simpan QRIS"
+                    : "Simpan Pengaturan Toko"}
+                </Button>
+              </div>
+            )}
+          </div>
         )}
 
         <StoreDatabaseModal open={dbOpen} onClose={() => setDbOpen(false)} />
