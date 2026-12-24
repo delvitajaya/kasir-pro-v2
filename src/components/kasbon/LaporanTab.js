@@ -171,7 +171,7 @@ export default function LaporanTab() {
       <div className="rounded-3xl border bg-white p-4 shadow-xs sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-700">Monthly Report</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-700">Laporan Bulanan</p>
             <h2 className="text-xl font-extrabold tracking-tight text-slate-900">Laporan &amp; Diagram — {formatBulanTahun(selectedMonth)}</h2>
           </div>
           <div className="flex flex-wrap items-center gap-2">
