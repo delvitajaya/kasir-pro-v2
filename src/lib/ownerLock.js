@@ -2,7 +2,7 @@ const PIN_KEY = "kasir_rvsn_owner_pin";
 const MODE_KEY = "kasir_rvsn_cashier_mode";
 
 export function getOwnerPin() {
-  return localStorage.getItem(PIN_KEY) || "0000";
+  return localStorage.getItem(PIN_KEY) || "";
 }
 
 export function setOwnerPin(pin) {
@@ -22,9 +22,6 @@ export function isCashierMode() {
 
 export function setCashierMode(active) {
   if (active) {
-    if (!localStorage.getItem(PIN_KEY)) {
-      localStorage.setItem(PIN_KEY, "0000");
-    }
     localStorage.setItem(MODE_KEY, "1");
   } else {
     localStorage.removeItem(MODE_KEY);
