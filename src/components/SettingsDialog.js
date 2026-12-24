@@ -47,14 +47,14 @@ export default function SettingsDialog({ open, onOpenChange }) {
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [locked, setLocked] = useState(() => isCashierMode());
   const [pinInput, setPinInput] = useState("");
-  const [newPin, setNewPin] = useState(() => getOwnerPin());
+  const [newPin, setNewPin] = useState("");
   const activeAccount = getSavedLicense();
 
   useEffect(() => {
     if (open) {
       setF(settings);
       setLocked(isCashierMode());
-      setNewPin(getOwnerPin());
+      setNewPin("");
       setPinInput("");
     }
   }, [open, settings]);
@@ -90,7 +90,7 @@ export default function SettingsDialog({ open, onOpenChange }) {
   };
 
   const handleEnableCashierMode = () => {
-    const clean = newPin.trim();
+    const clean = newPin.trim() || getOwnerPin();
     if (clean.length < 4) {
       toast.error("Masukkan minimal 4 angka PIN Owner terlebih dahulu");
       return;
@@ -104,6 +104,10 @@ export default function SettingsDialog({ open, onOpenChange }) {
 
   const handleUnlockOwner = (e) => {
     e.preventDefault();
+    if (!getOwnerPin()) {
+      toast.error("PIN belum ada di perangkat ini. Logout, lalu masuk sebagai Owner.");
+      return;
+    }
     if (pinInput.trim() === getOwnerPin()) {
       setCashierMode(false);
       setLocked(false);
@@ -175,6 +179,10 @@ export default function SettingsDialog({ open, onOpenChange }) {
     setSaving(true);
     try {
       const cleanPin = newPin.trim();
+      if (cleanPin && (cleanPin.length < 4 || cleanPin === "0000")) {
+        toast.error("PIN baru minimal 4 angka dan bukan 0000.");
+        return;
+      }
       if (cleanPin.length >= 4) setOwnerPin(cleanPin);
       await postAction(nextSettings, "saveSettings", {
         namaToko: nextSettings.namaToko,
@@ -410,7 +418,7 @@ export default function SettingsDialog({ open, onOpenChange }) {
                     type="password"
                     inputMode="numeric"
                     maxLength={6}
-                    placeholder="PIN 4-6 angka"
+                    placeholder="Isi hanya jika ganti PIN"
                     value={newPin}
                     onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ""))}
                     className="h-10 bg-white font-mono-code text-sm font-bold tracking-widest"

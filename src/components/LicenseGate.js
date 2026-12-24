@@ -78,8 +78,8 @@ export default function LicenseGate({ children }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErr("");
-    if (mode === "register" && ownerPinInput.trim().length < 4) {
-      setErr("PIN Owner wajib diisi minimal 4 angka.");
+    if (mode === "register" && (ownerPinInput.trim().length < 4 || ownerPinInput.trim() === "0000")) {
+      setErr("PIN Owner wajib minimal 4 angka dan bukan 0000.");
       return;
     }
     if (mode === "login" && loginRole === "owner" && ownerPinInput.trim().length < 4) {

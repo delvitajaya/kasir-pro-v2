@@ -34,6 +34,7 @@ import { loadHeldCarts, addHeldCart, removeHeldCart } from "../lib/holdCart";
 import BarcodeScanner from "../components/BarcodeScanner";
 import ReceiptModal from "../components/ReceiptModal";
 import CartList from "../components/pos/CartList";
+import PriceModeToggle from "../components/pos/PriceModeToggle";
 import PaymentPanel from "../components/pos/PaymentPanel";
 import CloseShiftModal from "../components/pos/CloseShiftModal";
 import { loadCategories, getSecondPriceLabel } from "../lib/categories";
@@ -135,8 +136,6 @@ export default function POSPage() {
   const [activeIdx, setActiveIdx] = useState(0);
 
   const total = cart.reduce((a, i) => a + i.qty * i.hargaJual, 0);
-  const totalUmum = cart.reduce((a, i) => a + i.qty * priceOf(i, "Umum"), 0);
-  const totalGrosir = cart.reduce((a, i) => a + i.qty * priceOf(i, "Bengkel"), 0);
   const count = cart.reduce((a, i) => a + i.qty, 0);
 
   const mobilList = useMemo(() => {
@@ -452,55 +451,19 @@ export default function POSPage() {
             {mode === "Umum" ? "Harga Umum" : secondPriceLabel}
           </span>
         </div>
-        <p className="mt-1 font-mono-code text-3xl font-extrabold tracking-tight text-white">
+        <p data-testid="cart-total-amount" className="mt-1 font-mono-code text-3xl font-extrabold tracking-tight text-white">
           {rupiah(total)}
         </p>
       </div>
 
-      <div className="space-y-1.5">
-        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-          Jenis Harga &amp; Simulasi Total
-        </p>
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            data-testid="price-mode-umum"
-            onClick={() => setMode("Umum")}
-            className={`btn-press flex flex-col items-start rounded-xl border-2 p-2.5 text-left transition-all ${
-              mode === "Umum" ? "border-blue-600 bg-blue-50/60 shadow-2xs" : "border-slate-200 bg-white hover:border-slate-300"
-            }`}
-          >
-            <span className="flex items-center gap-1.5 text-[11px] font-extrabold text-slate-800">
-              <Tag className="h-3.5 w-3.5 text-blue-600" /> Harga Umum
-            </span>
-            <span className="mt-1 font-mono-code text-sm font-extrabold text-slate-900">
-              {rupiah(totalUmum)}
-            </span>
-          </button>
-          <button
-            type="button"
-            data-testid="price-mode-bengkel"
-            onClick={() => setMode("Bengkel")}
-            className={`btn-press flex flex-col items-start rounded-xl border-2 p-2.5 text-left transition-all ${
-              mode === "Bengkel" ? "border-amber-500 bg-amber-50/70 shadow-2xs" : "border-slate-200 bg-white hover:border-slate-300"
-            }`}
-          >
-            <span className="flex items-center gap-1.5 text-[11px] font-extrabold text-slate-800">
-              <Store className="h-3.5 w-3.5 text-amber-600" /> {secondPriceLabel}
-            </span>
-            <span className="mt-1 font-mono-code text-sm font-extrabold text-slate-900">
-              {rupiah(totalGrosir)}
-            </span>
-          </button>
-        </div>
-      </div>
+      <PriceModeToggle mode={mode} setMode={setMode} />
 
       <PaymentPanel total={total} pay={pay} setPay={setPay} onSubmit={checkout} saving={saving} disabled={!cart.length} />
     </div>
   );
 
   return (
-    <div className="lg:grid lg:grid-cols-[1fr_410px]">
+    <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_410px]">
       <section className="px-4 pt-4 pb-28 lg:px-7 lg:pt-6 lg:pb-8">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-2xs">
           <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -622,11 +585,11 @@ export default function POSPage() {
         </div>
 
         {/* FILTER CEPAT KATEGORI & MOBIL (UNTUK MEMPERSEMPIT AUTOCOMPLETE) */}
-        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        <div className="mt-3 flex w-full min-w-0 items-center gap-1.5 overflow-x-auto pb-2">
           {["Semua", ...categories].map((k) => (
-            <button key={k} type="button" data-testid={`category-filter-${slug(k)}`} onClick={() => setKat(k)} className={`btn-press rounded-full border px-3 py-1 text-[11px] font-bold transition-all ${kat === k ? "border-blue-600 bg-blue-600 text-white shadow-2xs" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900"}`}>{k}</button>
+            <button key={k} type="button" data-testid={`category-filter-${slug(k)}`} onClick={() => setKat(k)} className={`btn-press shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-[11px] font-bold transition-all ${kat === k ? "border-blue-600 bg-blue-600 text-white shadow-2xs" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900"}`}>{k}</button>
           ))}
-          <button type="button" onClick={() => setCatOpen(true)} className="btn-press inline-flex items-center gap-1 rounded-full border border-dashed border-blue-400 bg-blue-50/70 px-3 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-100">
+          <button type="button" onClick={() => setCatOpen(true)} className="btn-press shrink-0 inline-flex items-center gap-1 rounded-full border border-dashed border-blue-400 bg-blue-50/70 px-3 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-100">
             <Settings2 className="h-3 w-3" /> Kategori
           </button>
         </div>

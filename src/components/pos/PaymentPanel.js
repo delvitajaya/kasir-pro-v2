@@ -325,18 +325,6 @@ export default function PaymentPanel({ total, pay, setPay, onSubmit, saving, dis
 
   return (
     <div className="space-y-3">
-      <div className="flex items-baseline justify-between rounded-2xl bg-slate-900 px-4 py-3 text-white">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-          Total Tagihan
-        </span>
-        <span
-          data-testid="cart-total-amount"
-          className="font-mono-code text-2xl font-extrabold tracking-tight text-white"
-        >
-          {rupiah(total)}
-        </span>
-      </div>
-
       <div className="grid grid-cols-4 gap-1.5">
         {METHODS.map((m) => {
           const active = pay.metode === m.id;
@@ -400,6 +388,7 @@ export default function PaymentPanel({ total, pay, setPay, onSubmit, saving, dis
         ))}
       </datalist>
 
+      <div className="sticky bottom-0 z-10 bg-white py-2">
       <Button
         data-testid="checkout-submit-button"
         disabled={disabled || saving}
@@ -414,6 +403,7 @@ export default function PaymentPanel({ total, pay, setPay, onSubmit, saving, dis
           `Selesaikan Transaksi (Enter) · ${rupiah(total)}`
         )}
       </Button>
+      </div>
     </div>
   );
 }
