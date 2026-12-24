@@ -17,7 +17,7 @@ export function setOwnerPin(pin) {
 }
 
 export function isCashierMode() {
-  return localStorage.getItem(MODE_KEY) === "1";
+  return isKasirLocked() || localStorage.getItem(MODE_KEY) === "1";
 }
 
 export function setCashierMode(active) {
@@ -26,5 +26,16 @@ export function setCashierMode(active) {
   } else {
     localStorage.removeItem(MODE_KEY);
   }
+  window.dispatchEvent(new Event("kasir_owner_lock_changed"));
+}
+
+// Login memakai password Kasir: tidak bisa pindah ke Owner di perangkat ini
+export function isKasirLocked() {
+  return localStorage.getItem("kasir_locked") === "1";
+}
+
+export function setKasirLocked(active) {
+  if (active) localStorage.setItem("kasir_locked", "1");
+  else localStorage.removeItem("kasir_locked");
   window.dispatchEvent(new Event("kasir_owner_lock_changed"));
 }
