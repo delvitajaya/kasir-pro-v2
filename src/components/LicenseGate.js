@@ -330,6 +330,20 @@ export default function LicenseGate({ children }) {
               {loading ? "Memproses..." : mode === "login" ? (loginRole === "owner" ? "Masuk sebagai Owner" : "Masuk sebagai Kasir") : "Daftarkan Toko & Masuk"}
             </Button>
           </form>
+{mode === "login" && (
+            <div className="mt-3 text-center">
+              <a
+                href={`${["https://", "wa.me/"].join("")}${WHATSAPP_ADMIN}?text=${encodeURIComponent(
+                  `Halo Admin KasirKu Pro, saya lupa Username / Password toko. ID Perangkat saya: ${deviceId}${username ? `, Username: ${username}` : ""}`
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs font-bold text-slate-600 hover:text-slate-900 hover:underline"
+              >
+                Lupa Username / Password?
+              </a>
+            </div>
+          )}
 
           <div className="mt-6 space-y-4 border-t border-slate-100 pt-4">
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-2">
