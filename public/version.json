@@ -1,6 +1,6 @@
 {
-  "version": "3.2.0",
-  "notes": "Perbaikan PIN Owner dan halaman Kasir lebih ringkas.",
+  "version": "3.2.1",
+  "notes": "Perbaikan Sparepart Terlaris Mingguan menjadi Produk Terlaris Mingguan.",
   "apkUrl": "https://github.com/delvitajaya/kasir-pro-v2/releases/latest",
   "exeUrl": "https://github.com/delvitajaya/kasir-pro-v2/releases/latest"
 }
