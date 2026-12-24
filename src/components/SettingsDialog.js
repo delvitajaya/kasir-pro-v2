@@ -23,7 +23,9 @@ import { Textarea } from "./ui/textarea";
 import { Button } from "./ui/button";
 import { useData } from "../context/DataContext";
 import { clearSavedLicense, getSavedLicense } from "../lib/license";
-import { getOwnerPin, isCashierMode, setCashierMode, setOwnerPin } from "../lib/ownerLock";
+import { bukaModeOwner } from "../lib/bukaOwner";
+import PasswordKasir from "./PasswordKasir";
+import { isKasirLocked, getOwnerPin, isCashierMode, setCashierMode, setOwnerPin } from "../lib/ownerLock";
 import { applyBusinessPreset, BUSINESS_PRESETS } from "../lib/categories";
 import { postAction, errMsg } from "../lib/api";
 import { APP_VERSION, checkForAppUpdate, applyAppUpdate } from "../lib/appVersion";
@@ -41,7 +43,7 @@ const Field = ({ id, label, children }) => (
 
 export default function SettingsDialog({ open, onOpenChange }) {
   const [dbOpen, setDbOpen] = useState(false);
-  const { settings, setSettings, online = true, pending = 0, flushOutbox } = useData();
+  const { settings, setSettings, online = true, pending = 0, flushOutbox, refresh } = useData();
   const [f, setF] = useState(settings);
   const [saving, setSaving] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
@@ -114,19 +116,16 @@ export default function SettingsDialog({ open, onOpenChange }) {
     onOpenChange(false);
   };
 
-  const handleUnlockOwner = (e) => {
+  const handleUnlockOwner = async (e) => {
     e.preventDefault();
-    if (!getOwnerPin()) {
-      toast.error("PIN belum ada di perangkat ini. Logout, lalu masuk sebagai Owner.");
-      return;
-    }
-    if (pinInput.trim() === getOwnerPin()) {
-      setCashierMode(false);
+    try {
+      await bukaModeOwner(pinInput, settings);
       setLocked(false);
       setPinInput("");
       toast.success("Mode Owner terbuka kembali!");
-    } else {
-      toast.error("PIN Owner salah!");
+      await refresh();
+    } catch (err) {
+      toast.error(err.message);
     }
   };
 const handleChangePassword = async (e) => {
@@ -328,6 +327,7 @@ const handleChangePassword = async (e) => {
                 </Button>
               </div>
             )}
+            {!isKasirLocked() && (
             <form
               onSubmit={handleUnlockOwner}
               className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50/80 p-4"
@@ -358,6 +358,7 @@ const handleChangePassword = async (e) => {
                 </Button>
               </div>
             </form>
+            )}
 <details className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
               <summary className="cursor-pointer font-extrabold text-slate-800">
                 Lupa PIN Owner? Reset pakai Password Akun
@@ -553,6 +554,21 @@ const handleChangePassword = async (e) => {
                     <p className="mt-0.5 flex items-center gap-1 font-mono-code text-[11px] text-slate-500">
                       <KeyRound className="h-3 w-3" /> {activeAccount.productKey}
                     </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={logoutAccount}
+                    className="h-8 shrink-0 rounded-xl border-rose-200 bg-white text-xs font-bold text-rose-600 hover:bg-rose-50"
+                  >
+                    <LogOut className="mr-1.5 h-3.5 w-3.5" /> Logout
+                  </Button>
+                </div>
+              )}
+
+              {activeAccount && !activeAccount.demo && (
+                <>
                       <form onSubmit={handleChangePassword} className="space-y-2.5 rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
                 <div className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
                   <KeyRound className="h-4 w-4 text-slate-700" />
@@ -592,17 +608,8 @@ const handleChangePassword = async (e) => {
                   Simpan Password Baru
                 </Button>
               </form>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={logoutAccount}
-                    className="h-8 shrink-0 rounded-xl border-rose-200 bg-white text-xs font-bold text-rose-600 hover:bg-rose-50"
-                  >
-                    <LogOut className="mr-1.5 h-3.5 w-3.5" /> Logout
-                  </Button>
-                </div>
+                  <PasswordKasir />
+                </>
               )}
 
               <div className="space-y-2.5 rounded-2xl border border-blue-200 bg-blue-50/60 p-3.5">

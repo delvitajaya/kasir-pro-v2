@@ -19,7 +19,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import {
-  clearSavedLicense,
   enterDemoMode,
   getDeviceId,
   getSavedLicense,
@@ -28,7 +27,7 @@ import {
   CENTRAL_SERVER_URL,
 } from "../lib/license";
 import { applyBusinessPreset, BUSINESS_PRESETS } from "../lib/categories";
-import { getOwnerPin, setCashierMode, setOwnerPin } from "../lib/ownerLock";
+import { setKasirLocked, setCashierMode, setOwnerPin } from "../lib/ownerLock";
 import { fetchAll, postAction } from "../lib/api";
 import { loadSettings, saveSettings } from "../lib/settings";
 import { Button } from "./ui/button";
@@ -47,7 +46,6 @@ const HIGHLIGHTS = [
 export default function LicenseGate({ children }) {
   const [account, setAccount] = useState(() => getSavedLicense());
   const [mode, setMode] = useState("login");
-  const [loginRole, setLoginRole] = useState("kasir");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
@@ -82,10 +80,6 @@ export default function LicenseGate({ children }) {
       setErr("PIN Owner wajib minimal 4 angka dan bukan 0000.");
       return;
     }
-    if (mode === "login" && loginRole === "owner" && ownerPinInput.trim().length < 4) {
-      setErr("Masukkan PIN Owner (minimal 4 angka) untuk masuk sebagai Owner.");
-      return;
-    }
     setLoading(true);
     try {
       if (mode === "register") {
@@ -93,6 +87,7 @@ export default function LicenseGate({ children }) {
         const saved = await registerStoreAccount({ productKey, username, password, namaToko });
         applyBusinessPreset(jenisUsaha);
         setOwnerPin(cleanPin);
+        setKasirLocked(false);
         setCashierMode(false);
         const cur = loadSettings();
         saveSettings({
@@ -114,50 +109,33 @@ export default function LicenseGate({ children }) {
       } else {
         const saved = await loginStoreAccount({ username, password });
         const cur = loadSettings();
-        let activePin = cur.ownerPin || getOwnerPin();
-        let activeJenisUsaha = cur.jenisUsaha || "otomotif";
+        const kasir = saved.role === "cashier";
+        setKasirLocked(kasir);
+        // Owner langsung terbuka hanya bila toko sudah punya password kasir terpisah
+        setCashierMode(!saved.ownerDirect);
+        let jenis = cur.jenisUsaha || "otomotif";
         try {
           const remote = await fetchAll({ username: saved.username, apiUrl: CENTRAL_SERVER_URL });
-          if (remote?.pengaturan?.ownerPin) {
-            activePin = String(remote.pengaturan.ownerPin).trim();
-            setOwnerPin(activePin);
-          }
           if (remote?.pengaturan?.jenisUsaha) {
-            activeJenisUsaha = String(remote.pengaturan.jenisUsaha).trim();
-            applyBusinessPreset(activeJenisUsaha);
+            jenis = String(remote.pengaturan.jenisUsaha).trim();
+            applyBusinessPreset(jenis);
           }
         } catch {}
-        if (loginRole === "owner") {
-          const enteredPin = ownerPinInput.trim();
-          const verify = await postAction(
-            { username: saved.username, apiUrl: CENTRAL_SERVER_URL },
-            "verifyOwnerPin",
-            { pin: enteredPin }
-          );
-          if (!verify?.valid) {
-            clearSavedLicense(); // Hapus sesi yang terlanjur tersimpan
-            setLoading(false);
-            setErr(verify?.message || "PIN Owner salah! Periksa kembali PIN yang didaftarkan.");
-            return;
-          }
-          setOwnerPin(enteredPin);
-          activePin = enteredPin;
-        }
         saveSettings({
           ...cur,
           username: saved.username,
           namaToko: saved.namaToko,
-          jenisUsaha: activeJenisUsaha,
-          ...(loginRole === "owner" ? { ownerPin: activePin } : {}),
+          jenisUsaha: jenis,
           spreadsheetId: saved.spreadsheetId || cur.spreadsheetId || "",
           apiUrl: CENTRAL_SERVER_URL,
         });
-        setCashierMode(loginRole === "kasir");
         setAccount(saved);
         toast.success(
-          loginRole === "kasir"
+          saved.ownerDirect
+            ? `Selamat datang, Owner ${saved.namaToko}!`
+            : kasir
             ? `Masuk sebagai Kasir di ${saved.namaToko}`
-            : `Selamat datang kembali, Owner ${saved.namaToko}!`
+            : `Masuk ke ${saved.namaToko}. Tekan "Mode Owner" untuk akses penuh.`
         );
       }
     } catch (error) {
@@ -249,30 +227,6 @@ export default function LicenseGate({ children }) {
           </div>
 
           <form onSubmit={handleSubmit} className="mt-5 space-y-3.5">
-            {mode === "login" && (
-              <div className="space-y-2.5">
-                <div className="space-y-1">
-                  <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Masuk Sebagai</label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button type="button" onClick={() => { setLoginRole("kasir"); setOwnerPinInput(""); setErr(""); }} className={`h-10 rounded-xl border text-xs font-extrabold transition-all ${loginRole === "kasir" ? "border-blue-600 bg-blue-600 text-white shadow-sm" : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"}`}>
-                      Kasir (Karyawan)
-                    </button>
-                    <button type="button" onClick={() => { setLoginRole("owner"); setErr(""); }} className={`h-10 rounded-xl border text-xs font-extrabold transition-all ${loginRole === "owner" ? "border-slate-900 bg-slate-900 text-white shadow-sm" : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"}`}>
-                      Owner / Pemilik
-                    </button>
-                  </div>
-                </div>
-                {loginRole === "owner" && (
-                  <div className="space-y-1 rounded-2xl border border-blue-200 bg-blue-50/70 p-3">
-                    <label className="text-[11px] font-bold uppercase tracking-wider text-blue-950">PIN Keamanan Owner (4–6 Angka)</label>
-                    <div className="relative">
-                      <ShieldCheck className="absolute left-3 top-3.5 h-4 w-4 text-blue-600" />
-                      <Input type="password" inputMode="numeric" maxLength={6} placeholder="Masukkan PIN Owner" value={ownerPinInput} onChange={(e) => setOwnerPinInput(e.target.value.replace(/\D/g, ""))} className="h-11 bg-white pl-9 font-mono-code text-sm font-extrabold tracking-widest" required />
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
             {mode === "register" && (
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                 <div className="space-y-1">
@@ -327,7 +281,7 @@ export default function LicenseGate({ children }) {
 
             <Button type="submit" disabled={loading} className="btn-press h-12 w-full rounded-xl bg-blue-600 text-sm font-extrabold text-white shadow-md shadow-blue-600/20 hover:bg-blue-700">
               {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : mode === "login" ? <LogIn className="mr-2 h-4 w-4" /> : <UserPlus className="mr-2 h-4 w-4" />}
-              {loading ? "Memproses..." : mode === "login" ? (loginRole === "owner" ? "Masuk sebagai Owner" : "Masuk sebagai Kasir") : "Daftarkan Toko & Masuk"}
+              {loading ? "Memproses..." : mode === "login" ? "Masuk" : "Daftarkan Toko & Masuk"}
             </Button>
           </form>
 {mode === "login" && (

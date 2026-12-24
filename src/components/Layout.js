@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import {
   ScanBarcode,
   Package,
@@ -18,6 +18,7 @@ import { useData } from "../context/DataContext";
 import { getSavedLicense } from "../lib/license";
 import { isCashierMode } from "../lib/ownerLock";
 import SettingsDialog from "./SettingsDialog";
+import ModeSwitch from "./ModeSwitch";
 
 const WHATSAPP_ADMIN = "6282283416753";
 
@@ -103,6 +104,7 @@ const ModeBadge = ({ username, dark = false }) => {
 export default function Layout({ children }) {
   const { settings, refresh, loading, online, pending, flushOutbox } = useData();
   const [open, setOpen] = useState(false);
+  const diKasir = useLocation().pathname === "/";
   const [locked, setLocked] = useState(() => isCashierMode());
   const acc = getSavedLicense();
   const activeUsername = settings.username || acc?.username || "";
@@ -211,6 +213,8 @@ export default function Layout({ children }) {
             )}
           </div>
 
+          {diKasir && !acc?.demo && <ModeSwitch className="mb-1 w-full bg-blue-600 text-white hover:bg-blue-700" />}
+
           <button
             data-testid="sidebar-refresh-button"
             onClick={() => {
@@ -252,6 +256,7 @@ export default function Layout({ children }) {
           </div>
         </div>
         <div className="flex items-center gap-1">
+          {diKasir && !acc?.demo && <ModeSwitch className="border border-slate-200 text-slate-700" />}
           <button
             data-testid="header-refresh-button"
             onClick={() => {

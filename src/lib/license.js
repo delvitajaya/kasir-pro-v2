@@ -154,6 +154,8 @@ export async function loginStoreAccount({ username, password }) {
 
   const saved = {
     valid: true,
+    role: data.role || "owner",
+    ownerDirect: !!data.ownerDirect,
     token: data.token || "",
     username: data.username,
     namaToko: data.namaToko,
