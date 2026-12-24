@@ -49,6 +49,12 @@ export default function SettingsDialog({ open, onOpenChange }) {
   const [pinInput, setPinInput] = useState("");
   const [newPin, setNewPin] = useState("");
   const [tab, setTab] = useState("toko");
+  const [oldPass, setOldPass] = useState("");
+  const [newPass, setNewPass] = useState("");
+  const [confirmPass, setConfirmPass] = useState("");
+  const [resetPass, setResetPass] = useState("");
+  const [resetPin, setResetPin] = useState("");
+  const [busyAuth, setBusyAuth] = useState(false);
   const activeAccount = getSavedLicense();
 
   useEffect(() => {
@@ -57,6 +63,11 @@ export default function SettingsDialog({ open, onOpenChange }) {
       setLocked(isCashierMode());
       setNewPin("");
       setPinInput("");
+      setOldPass("");
+      setNewPass("");
+      setConfirmPass("");
+      setResetPass("");
+      setResetPin("");
     }
   }, [open, settings]);
   const handleManualCheckUpdate = async () => {
@@ -118,7 +129,54 @@ export default function SettingsDialog({ open, onOpenChange }) {
       toast.error("PIN Owner salah!");
     }
   };
+const handleChangePassword = async (e) => {
+    e.preventDefault();
+    if (newPass.trim().length < 6) return toast.error("Password baru minimal 6 karakter.");
+    if (newPass !== confirmPass) return toast.error("Konfirmasi password baru tidak sama.");
+    setBusyAuth(true);
+    try {
+      const res = await postAction(settings, "changePassword", {
+        oldPassword: oldPass.trim(),
+        newPassword: newPass.trim(),
+      });
+      if (res?.status !== "success") throw new Error(res?.message || "Gagal mengganti password.");
+      toast.success("Password akun toko berhasil diganti!");
+      setOldPass("");
+      setNewPass("");
+      setConfirmPass("");
+    } catch (err) {
+      toast.error(errMsg(err));
+    } finally {
+      setBusyAuth(false);
+    }
+  };
 
+  const handleResetOwnerPin = async (e) => {
+    e.preventDefault();
+    const cleanPin = resetPin.trim();
+    if (!/^\d{4,6}$/.test(cleanPin) || cleanPin === "0000") {
+      return toast.error("PIN baru harus 4–6 angka dan bukan 0000.");
+    }
+    setBusyAuth(true);
+    try {
+      const res = await postAction(settings, "resetOwnerPin", {
+        password: resetPass.trim(),
+        newPin: cleanPin,
+      });
+      if (res?.status !== "success") throw new Error(res?.message || "Gagal mereset PIN.");
+      setOwnerPin(cleanPin);
+      setCashierMode(false);
+      setLocked(false);
+      setResetPass("");
+      setResetPin("");
+      toast.success("PIN Owner berhasil direset & Mode Owner terbuka!");
+    } catch (err) {
+      toast.error(errMsg(err));
+    } finally {
+      setBusyAuth(false);
+    }
+  };
+  
   const logoutAccount = () => {
     if (!window.confirm("Yakin ingin keluar dari akun toko? Anda perlu memasukkan Product Key lagi untuk masuk.")) {
       return;
@@ -300,6 +358,39 @@ export default function SettingsDialog({ open, onOpenChange }) {
                 </Button>
               </div>
             </form>
+<details className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
+              <summary className="cursor-pointer font-extrabold text-slate-800">
+                Lupa PIN Owner? Reset pakai Password Akun
+              </summary>
+              <form onSubmit={handleResetOwnerPin} className="mt-3 space-y-2">
+                <Input
+                  type="password"
+                  placeholder="Password akun toko"
+                  value={resetPass}
+                  onChange={(e) => setResetPass(e.target.value)}
+                  className="h-10 bg-white text-sm"
+                  required
+                />
+                <Input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="PIN Owner baru (4–6 angka, bukan 0000)"
+                  value={resetPin}
+                  onChange={(e) => setResetPin(e.target.value.replace(/\D/g, ""))}
+                  className="h-10 bg-white font-mono-code text-sm font-bold tracking-widest"
+                  required
+                />
+                <Button
+                  type="submit"
+                  disabled={busyAuth}
+                  className="h-10 w-full rounded-xl bg-blue-600 text-xs font-extrabold text-white hover:bg-blue-700"
+                >
+                  {busyAuth ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
+                  Reset PIN &amp; Buka Owner
+                </Button>
+              </form>
+            </details>
 
             {UpdateCard}
             <DownloadQrSection compact />
@@ -462,6 +553,45 @@ export default function SettingsDialog({ open, onOpenChange }) {
                     <p className="mt-0.5 flex items-center gap-1 font-mono-code text-[11px] text-slate-500">
                       <KeyRound className="h-3 w-3" /> {activeAccount.productKey}
                     </p>
+                      <form onSubmit={handleChangePassword} className="space-y-2.5 rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
+                <div className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
+                  <KeyRound className="h-4 w-4 text-slate-700" />
+                  <span>Ganti Password Akun Toko</span>
+                </div>
+                <Input
+                  type="password"
+                  placeholder="Password lama"
+                  value={oldPass}
+                  onChange={(e) => setOldPass(e.target.value)}
+                  className="h-10 bg-white text-sm"
+                  required
+                />
+                <Input
+                  type="password"
+                  placeholder="Password baru (min. 6 karakter)"
+                  value={newPass}
+                  onChange={(e) => setNewPass(e.target.value)}
+                  className="h-10 bg-white text-sm"
+                  required
+                />
+                <Input
+                  type="password"
+                  placeholder="Ulangi password baru"
+                  value={confirmPass}
+                  onChange={(e) => setConfirmPass(e.target.value)}
+                  className="h-10 bg-white text-sm"
+                  required
+                />
+                <Button
+                  type="submit"
+                  disabled={busyAuth}
+                  variant="outline"
+                  className="h-10 w-full rounded-xl border-slate-300 bg-white text-xs font-extrabold text-slate-900 hover:bg-slate-100"
+                >
+                  {busyAuth ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
+                  Simpan Password Baru
+                </Button>
+              </form>
                   </div>
                   <Button
                     type="button"
