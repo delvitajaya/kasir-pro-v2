@@ -73,14 +73,24 @@ jobs:
           '
 
       - name: Rakitan Signed Release APK
+        env:
+          KS_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
+          if [ -z "$KS_BASE64" ] || [ -z "$KS_PASS" ]; then
+            echo "::error::Secret ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD belum diisi"
+            exit 1
+          fi
+          VERSI=$(node -p "require('./package.json').version")
           cd mobile-app/android
-          keytool -genkey -v -keystore kasirku-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias kasirku -storepass kasirku2026 -keypass kasirku2026 -dname "CN=KasirKu Pro, OU=POS, O=KasirKu, L=Padang, S=Sumatera Barat, C=ID"
+          echo "$KS_BASE64" | base64 -d -i > kasirku-release.p12
+          sed -i "s/versionCode 1$/versionCode $((100 + GITHUB_RUN_NUMBER))/; s/versionName \"1.0\"/versionName \"$VERSI\"/" app/build.gradle
+          grep -q "versionCode $((100 + GITHUB_RUN_NUMBER))" app/build.gradle
           chmod +x gradlew
           ./gradlew assembleRelease
           BUILD_TOOLS=$(find $ANDROID_HOME/build-tools -maxdepth 1 | sort -V | tail -n 1)
           $BUILD_TOOLS/zipalign -v -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-release-aligned.apk
-          $BUILD_TOOLS/apksigner sign --ks kasirku-release.jks --ks-pass pass:kasirku2026 --key-pass pass:kasirku2026 --out ../KasirKu-Pro-Offline.apk app-release-aligned.apk
+          $BUILD_TOOLS/apksigner sign --ks kasirku-release.p12 --ks-key-alias kasirku --ks-pass env:KS_PASS --key-pass env:KS_PASS --out ../KasirKu-Pro-Offline.apk app-release-aligned.apk
 
       - name: Upload Hasil Android APK
         uses: actions/upload-artifact@v4
