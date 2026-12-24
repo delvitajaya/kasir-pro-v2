@@ -249,12 +249,12 @@ export default function LicenseGate({ children }) {
           </div>
 
           <form onSubmit={handleSubmit} className="mt-5 space-y-3.5">
-            {mode === "login" && (
+            {mode === "login" && loginRole === "owner" && (
               <div className="space-y-2.5">
                 <div className="space-y-1">
                   <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Masuk Sebagai</label>
                   <div className="grid grid-cols-2 gap-2">
-                    <button type="button" onClick={() => { setLoginRole("kasir"); setOwnerPinInput(""); setErr(""); }} className={`h-10 rounded-xl border text-xs font-extrabold transition-all ${loginRole === "kasir" ? "border-blue-600 bg-blue-600 text-white shadow-sm" : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"}`}>
+                    <button type="button" onClick={() => { setLoginRole("kasir"); setOwnerPinInput(""); setErr(""); setShowForgotPin(false); }} className={`h-10 rounded-xl border text-xs font-extrabold transition-all ${loginRole === "kasir" ? "border-blue-600 bg-blue-600 text-white shadow-sm" : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"}`}>
                       Kasir (Karyawan)
                     </button>
                     <button type="button" onClick={() => { setLoginRole("owner"); setErr(""); }} className={`h-10 rounded-xl border text-xs font-extrabold transition-all ${loginRole === "owner" ? "border-slate-900 bg-slate-900 text-white shadow-sm" : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"}`}>
