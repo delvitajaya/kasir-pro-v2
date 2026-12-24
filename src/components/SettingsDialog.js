@@ -546,7 +546,7 @@ export default function SettingsDialog({ open, onOpenChange }) {
               <LocalBackupSection />
             </div>
 
-            <div className="mt-3 grid gap-2">
+            <div className="sticky bottom-0 z-10 mt-3 grid gap-2 bg-white py-2">
               <Button
                 data-testid="settings-save-api-button"
                 className="btn-press h-12 rounded-xl bg-blue-600 font-extrabold text-white shadow-sm hover:bg-blue-700"

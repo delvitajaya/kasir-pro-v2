@@ -247,7 +247,7 @@ export default function ProdukPage() {
         <div className="mt-4 flex w-fit rounded-xl border border-slate-200 bg-slate-100 p-1 text-xs font-bold">
           {[
             ["produk", "Daftar Produk"],
-            ["masuk", "Restock from Supplier"],
+            ["masuk", "Restok dari Supplier"],
           ].map(([k, l]) => (
             <button
               key={k}
@@ -361,7 +361,14 @@ export default function ProdukPage() {
               data-testid="product-empty-state"
               className="card-modern mt-4 py-14 text-center text-sm text-slate-500"
             >
-              {loading ? "Memuat daftar produk..." : "Belum ada produk di kategori ini."}
+              {loading ? "Memuat daftar produk..." : produk.length ? "Tidak ada produk yang cocok." : "Belum ada produk."}
+              {!loading && !produk.length && !locked && (
+                <div className="mt-3">
+                  <Button onClick={() => setForm({ open: true, product: null })}>
+                    <Plus className="mr-1.5 h-4 w-4" /> Tambah Produk
+                  </Button>
+                </div>
+              )}
             </div>
           )}
         </>
