@@ -61,7 +61,7 @@ jobs:
           @"
           {
             "name": "kasirku-pro",
-            "version": "2.2.3",
+            "version": "$((Get-Content package.json | ConvertFrom-Json).version)",
             "description": "Aplikasi Kasir & Manajemen Stok Modern",
             "main": "main.js",
             "build": {
