@@ -14,6 +14,7 @@ import RestockDialog from "../components/RestockDialog";
 import PurchaseDialog from "../components/PurchaseDialog";
 import PurchaseHistory from "../components/PurchaseHistory";
 import { Input } from "../components/ui/input";
+import ImportProduk from "../components/ImportProduk";
 import { Button } from "../components/ui/button";
 import {
   AlertDialog,
@@ -198,6 +199,7 @@ export default function ProdukPage() {
             >
               <PackagePlus className="mr-1.5 h-4 w-4" /> Barang Masuk
             </Button>
+            <ImportProduk />
             <Button
               data-testid="product-add-button"
               className="btn-press h-11 rounded-xl bg-blue-600 text-xs font-extrabold text-white shadow-sm hover:bg-blue-700 sm:text-sm"

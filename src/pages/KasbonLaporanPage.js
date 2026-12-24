@@ -4,6 +4,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs"
 import KasbonTab from "../components/kasbon/KasbonTab";
 import LaporanTab from "../components/kasbon/LaporanTab";
 import PelangganTab from "../components/kasbon/PelangganTab";
+import RiwayatTab from "../components/kasbon/RiwayatTab";
 import ClosingTab from "../components/kasbon/ClosingTab";
 import { isCashierMode } from "../lib/ownerLock";
 
@@ -36,26 +37,28 @@ export default function KasbonLaporanPage() {
 
       <Tabs defaultValue="kasbon" className="mt-4">
         <TabsList
-          className={`grid h-12 w-full rounded-xl border border-slate-200 bg-slate-100 p-1 md:w-[620px] ${
-            locked ? "grid-cols-3" : "grid-cols-4"
-          }`}
+          className="flex h-12 w-full justify-start overflow-x-auto rounded-xl border border-slate-200 bg-slate-100 p-1 md:w-[680px]"
         >
-          <TabsTrigger data-testid="tab-kasbon" value="kasbon" className="h-10 rounded-lg px-1 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-blue-700 data-[state=active]:shadow-2xs sm:text-sm">
+          <TabsTrigger data-testid="tab-kasbon" value="kasbon" className="h-10 flex-1 shrink-0 rounded-lg px-3 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-blue-700 data-[state=active]:shadow-2xs sm:text-sm">
             Kasbon
           </TabsTrigger>
-          <TabsTrigger data-testid="tab-pelanggan" value="pelanggan" className="h-10 rounded-lg px-1 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-blue-700 data-[state=active]:shadow-2xs sm:text-sm">
+          <TabsTrigger value="riwayat" className="h-10 flex-1 shrink-0 rounded-lg px-3 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-blue-700 sm:text-sm">
+            Riwayat
+          </TabsTrigger>
+          <TabsTrigger data-testid="tab-pelanggan" value="pelanggan" className="h-10 flex-1 shrink-0 rounded-lg px-3 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-blue-700 data-[state=active]:shadow-2xs sm:text-sm">
             Pelanggan
           </TabsTrigger>
           {!locked && (
-            <TabsTrigger data-testid="tab-laporan" value="laporan" className="h-10 rounded-lg px-1 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-blue-700 data-[state=active]:shadow-2xs sm:text-sm">
+            <TabsTrigger data-testid="tab-laporan" value="laporan" className="h-10 flex-1 shrink-0 rounded-lg px-3 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-blue-700 data-[state=active]:shadow-2xs sm:text-sm">
               Laporan
             </TabsTrigger>
           )}
-          <TabsTrigger data-testid="tab-tutup-kasir" value="tutup" className="h-10 rounded-lg px-1 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-blue-700 data-[state=active]:shadow-2xs sm:text-sm">
+          <TabsTrigger data-testid="tab-tutup-kasir" value="tutup" className="h-10 flex-1 shrink-0 rounded-lg px-3 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-blue-700 data-[state=active]:shadow-2xs sm:text-sm">
             Rekap Harian
           </TabsTrigger>
         </TabsList>
         <TabsContent value="kasbon" className="mt-4"><KasbonTab /></TabsContent>
+        <TabsContent value="riwayat" className="mt-4"><RiwayatTab /></TabsContent>
         <TabsContent value="pelanggan" className="mt-4"><PelangganTab /></TabsContent>
         {!locked && <TabsContent value="laporan" className="mt-4"><LaporanTab /></TabsContent>}
         <TabsContent value="tutup" className="mt-4"><ClosingTab /></TabsContent>
