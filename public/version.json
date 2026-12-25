@@ -1,6 +1,6 @@
 {
-  "version": "3.2.1",
-  "notes": "Perbaikan Sparepart Terlaris Mingguan menjadi Produk Terlaris Mingguan.",
+  "version": "3.2.2",
+  "notes": "Tampilan HP dirapikan dan tombol pembaruan diperbaiki.",
   "apkUrl": "https://github.com/delvitajaya/kasir-pro-v2/releases/latest",
   "exeUrl": "https://github.com/delvitajaya/kasir-pro-v2/releases/latest"
 }

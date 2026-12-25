@@ -1,4 +1,4 @@
-export const APP_VERSION = "3.2.1";
+export const APP_VERSION = "3.2.2";
 
 const LOOP_GUARD_KEY = "kasirku_update_attempted_version";
 
@@ -40,7 +40,7 @@ export async function checkForAppUpdate() {
 
     // Pengaman anti-loop: jika versi ini baru saja memicu reload, jangan ulangi terus
     try {
-      if (sessionStorage.getItem(LOOP_GUARD_KEY) === latestVersion) {
+      if (!isInstalledApp() && sessionStorage.getItem(LOOP_GUARD_KEY) === latestVersion) {
         return { status: "uptodate", currentVersion: APP_VERSION, latestVersion };
       }
     } catch {}
@@ -56,6 +56,11 @@ export async function checkForAppUpdate() {
   } catch {
     return { status: "error", currentVersion: APP_VERSION };
   }
+}
+
+// Aplikasi terpasang (.apk / .exe) membawa filenya sendiri: harus unduh pemasang baru
+export function isInstalledApp() {
+  return window.location.protocol === "file:" || window.location.protocol === "capacitor:" || window.location.hostname === "localhost";
 }
 
 export async function applyAppUpdate(targetVersion = "") {

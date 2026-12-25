@@ -39,22 +39,22 @@ export default function KasbonLaporanPage() {
         <TabsList
           className="flex h-12 w-full justify-start overflow-x-auto rounded-xl border border-slate-200 bg-slate-100 p-1 md:w-[680px]"
         >
-          <TabsTrigger data-testid="tab-kasbon" value="kasbon" className="h-10 flex-1 shrink-0 rounded-lg px-3 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-blue-700 data-[state=active]:shadow-2xs sm:text-sm">
+          <TabsTrigger data-testid="tab-kasbon" value="kasbon" className="h-10 flex-1 shrink-0 rounded-lg px-1.5 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-blue-700 data-[state=active]:shadow-2xs sm:text-sm">
             Kasbon
           </TabsTrigger>
-          <TabsTrigger value="riwayat" className="h-10 flex-1 shrink-0 rounded-lg px-3 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-blue-700 sm:text-sm">
+          <TabsTrigger value="riwayat" className="h-10 flex-1 shrink-0 rounded-lg px-1.5 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-blue-700 sm:text-sm">
             Riwayat
           </TabsTrigger>
-          <TabsTrigger data-testid="tab-pelanggan" value="pelanggan" className="h-10 flex-1 shrink-0 rounded-lg px-3 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-blue-700 data-[state=active]:shadow-2xs sm:text-sm">
+          <TabsTrigger data-testid="tab-pelanggan" value="pelanggan" className="h-10 flex-1 shrink-0 rounded-lg px-1.5 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-blue-700 data-[state=active]:shadow-2xs sm:text-sm">
             Pelanggan
           </TabsTrigger>
           {!locked && (
-            <TabsTrigger data-testid="tab-laporan" value="laporan" className="h-10 flex-1 shrink-0 rounded-lg px-3 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-blue-700 data-[state=active]:shadow-2xs sm:text-sm">
+            <TabsTrigger data-testid="tab-laporan" value="laporan" className="h-10 flex-1 shrink-0 rounded-lg px-1.5 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-blue-700 data-[state=active]:shadow-2xs sm:text-sm">
               Laporan
             </TabsTrigger>
           )}
-          <TabsTrigger data-testid="tab-tutup-kasir" value="tutup" className="h-10 flex-1 shrink-0 rounded-lg px-3 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-blue-700 data-[state=active]:shadow-2xs sm:text-sm">
-            Rekap Harian
+          <TabsTrigger data-testid="tab-tutup-kasir" value="tutup" className="h-10 flex-1 shrink-0 rounded-lg px-1.5 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-blue-700 data-[state=active]:shadow-2xs sm:text-sm">
+            <span className="sm:hidden">Rekap</span><span className="hidden sm:inline">Rekap Harian</span>
           </TabsTrigger>
         </TabsList>
         <TabsContent value="kasbon" className="mt-4"><KasbonTab /></TabsContent>

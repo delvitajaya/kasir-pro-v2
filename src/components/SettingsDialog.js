@@ -30,7 +30,7 @@ import PasswordKasir from "./PasswordKasir";
 import { isKasirLocked, getOwnerPin, isCashierMode, setCashierMode, setOwnerPin } from "../lib/ownerLock";
 import { applyBusinessPreset, BUSINESS_PRESETS } from "../lib/categories";
 import { postAction, errMsg } from "../lib/api";
-import { APP_VERSION, checkForAppUpdate, applyAppUpdate } from "../lib/appVersion";
+import { APP_VERSION, checkForAppUpdate, applyAppUpdate, isInstalledApp } from "../lib/appVersion";
 import DownloadQrSection from "./DownloadQrSection";
 import LocalBackupSection from "./LocalBackupSection";
 
@@ -82,6 +82,10 @@ export default function SettingsDialog({ open, onOpenChange }) {
       const res = await checkForAppUpdate();
       if (res.status === "offline") {
         toast.warning("Sedang offline — hubungkan internet untuk mengecek pembaruan.");
+      } else if (res.status === "available" && isInstalledApp()) {
+        const url = /android/i.test(navigator.userAgent) ? res.apkUrl : res.exeUrl;
+        toast.info(`Versi v${res.latestVersion} tersedia. Unduh dan pasang versi baru.`);
+        if (url) window.open(url, "_blank");
       } else if (res.status === "available") {
         toast.success(`Versi baru v${res.latestVersion} ditemukan! Memperbarui aplikasi...`);
         setTimeout(() => applyAppUpdate(res.latestVersion), 1200);

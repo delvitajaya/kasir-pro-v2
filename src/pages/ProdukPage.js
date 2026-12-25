@@ -190,7 +190,7 @@ export default function ProdukPage() {
           </h1>
         </div>
         {!locked && (
-          <div className="flex gap-2">
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
             <Button
               data-testid="purchase-open-button"
               variant="outline"
@@ -238,7 +238,7 @@ export default function ProdukPage() {
             <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
               Nilai Modal Stok
             </p>
-            <p className="mt-0.5 truncate font-mono-code text-sm font-extrabold text-blue-700 sm:text-base">
+            <p className="mt-0.5 break-words font-mono-code text-xs font-extrabold text-blue-700 sm:text-base">
               {rupiah(totalAssetValue)}
             </p>
           </div>

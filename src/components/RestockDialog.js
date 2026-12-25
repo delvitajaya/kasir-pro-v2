@@ -9,7 +9,7 @@ import { useData } from "../context/DataContext";
 import { waLink, waNumber } from "../lib/format";
 
 const buildMsg = (rows, toko, supplier) =>
-  `Halo ${supplier || "Bapak/Ibu"}, kami dari *${toko}* ingin order restock sparepart berikut:\n\n` +
+  `Halo ${supplier || "Bapak/Ibu"}, kami dari *${toko}* ingin order restock barang berikut:\n\n` +
   rows.map((r, i) => `${i + 1}. ${r.namaProduk}${r.nomorPart ? ` (Part: ${r.nomorPart})` : ""}${r.tipeMobil ? ` - ${r.tipeMobil}` : ""}\n   Sisa stok: ${r.stok} | Order: *${r.order} pcs*`).join("\n") +
   `\n\nMohon info ketersediaan & harganya. Terima kasih.`;
 
@@ -28,7 +28,7 @@ export default function RestockDialog({ open, onOpenChange, items }) {
   const chosen = rows.filter((r) => r.pilih && r.order > 0);
 
   const send = () => {
-    if (!chosen.length) return toast.error("Pilih minimal 1 sparepart");
+    if (!chosen.length) return toast.error("Pilih minimal 1 barang");
     if (!waNumber(sup.hp)) return toast.error("Isi nomor WhatsApp supplier/sales");
     setSettings({ ...settings, namaSupplier: sup.nama, noSupplier: sup.hp });
     window.open(waLink(sup.hp, buildMsg(chosen, settings.namaToko, sup.nama)), "_blank");
@@ -39,7 +39,7 @@ export default function RestockDialog({ open, onOpenChange, items }) {
       <DialogContent data-testid="restock-dialog" className="max-h-[94vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="font-extrabold">Pengingat Restock</DialogTitle>
-          <DialogDescription>Sparepart stok ≤ 5. Atur jumlah order lalu kirim ke supplier/sales via WhatsApp.</DialogDescription>
+          <DialogDescription>Barang dengan stok ≤ 5. Atur jumlah order lalu kirim ke supplier/sales via WhatsApp.</DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-2 gap-2">
           <Input data-testid="restock-supplier-name-input" className="h-11" placeholder="Nama supplier/sales" value={sup.nama} onChange={(e) => setSup({ ...sup, nama: e.target.value })} />
