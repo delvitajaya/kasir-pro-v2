@@ -15,7 +15,8 @@ const EMPTY = { namaSupplier: "", noHpSupplier: "", noFaktur: "", updateModal: t
 const norm = (s) => String(s).toLowerCase().replace(/[\s-]/g, "");
 
 export default function PurchaseDialog({ open, onOpenChange }) {
-  const { produk, pembelian, act } = useData();
+  const { produk, pembelian, act, settings } = useData();
+  const isOtomotif = (settings?.jenisUsaha || "otomotif") === "otomotif";
   const [f, setF] = useState(EMPTY);
   const [lines, setLines] = useState([]);
   const [q, setQ] = useState("");
@@ -88,7 +89,7 @@ export default function PurchaseDialog({ open, onOpenChange }) {
           <div className="flex gap-2">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <Input data-testid="purchase-product-search" className="h-11 pl-9" placeholder="Cari nama / no. part / barcode lalu pilih" value={q} onChange={(e) => setQ(e.target.value)}
+              <Input data-testid="purchase-product-search" className="h-11 pl-9" placeholder={isOtomotif ? "Cari nama / no. part / barcode lalu pilih" : "Cari nama / barcode lalu pilih"} value={q} onChange={(e) => setQ(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (hits[0]) { beep(); addLine(hits[0]); } } }} />
             </div>
             <Button type="button" data-testid="purchase-scan-button" variant="secondary" className="h-11 font-bold" onClick={() => setScan(true)}><ScanLine className="mr-1.5 h-4 w-4" /> Scan</Button>

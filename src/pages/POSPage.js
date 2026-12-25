@@ -521,7 +521,7 @@ export default function POSPage() {
               onChange={(e) => setQ(e.target.value)}
               onKeyDown={onSearchKeyDown}
               className="h-12 rounded-xl border-blue-200 bg-white pl-10 text-sm font-medium shadow-xs focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
-              placeholder="Scan barcode atau ketik nama produk / no. part (F2)..."
+              placeholder={isOtomotif ? "Scan barcode atau ketik nama produk / no. part (F2)..." : "Scan barcode atau ketik nama produk (F2)..."}
             />
 
             {q.trim().length > 0 && (

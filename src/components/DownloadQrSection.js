@@ -1,27 +1,14 @@
 import { useState } from "react";
 import { Download, QrCode, Smartphone, Monitor, X } from "lucide-react";
 
-export const LINK_DOWNLOAD_ANDROID = [
-  "https://",
-  "drive.",
-  "google.com",
-  "/uc?export=download&id=1hPXpbBKQzyIjP9_-IWx3cANJYdIvBfyw",
-].join("");
-
-export const LINK_DOWNLOAD_WINDOWS = [
-  "https://",
-  "drive.",
-  "google.com",
-  "/uc?export=download&id=1JIKzsrQwhdJnmnSqV4bLcP-9hbwEZ3BL",
-].join("");
+export const LINK_DOWNLOAD_ANDROID = "https://drive.google.com/drive/folders/1hPXpbBKQzyIjP9_-IWx3cANJYdIvBfyw?usp=sharing";
+export const LINK_DOWNLOAD_WINDOWS = "https://drive.google.com/drive/folders/1JIKzsrQwhdJnmnSqV4bLcP-9hbwEZ3BL?usp=sharing";
 
 const primaryQrUrl = (targetUrl) =>
-  `https://qrserver.com{encodeURIComponent(
-    targetUrl
-  )}`;
+  `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(targetUrl)}`;
 
 const backupQrUrl = (targetUrl) =>
-  `https://quickchart.io{encodeURIComponent(targetUrl)}`;
+  `https://quickchart.io/qr?size=300&text=${encodeURIComponent(targetUrl)}`;
 
 export default function DownloadQrSection() {
   const [modalOpen, setModalOpen] = useState(false);
